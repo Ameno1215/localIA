@@ -146,8 +146,12 @@ class Banc:
             cmd += ["-v", f"{self.ws / 'models'}:/models:ro"]
         if not reseau:  # le code produit par le modèle s'exécute ici : ni réseau ni ressources illimitées
             cmd += ["--memory", "12g", "--pids-limit", "1024"]
+        cmd += ["-e", "PYTHONUNBUFFERED=1"]  # sortie immédiate : rien de perdu si le conteneur est arrêté
         env = os.environ | {"OPENAI_API_KEY": self.cle}
-        return lancer_cmd([*cmd, IMAGE, *args], env=env)[0]
+        code = lancer_cmd([*cmd, IMAGE, *args], env=env)[0]
+        if code:
+            print(f"  ⚠ conteneur terminé avec le code {code}" + (" (tué : mémoire ou arrêt extérieur)" if code == 137 else ""), flush=True)
+        return code
 
     def rendre_droits(self) -> None:
         """Les conteneurs tournent en root : leurs fichiers dans WS_DIR/benchmarks appartiennent à root, et le script
@@ -209,8 +213,12 @@ class Banc:
     # ------------------------------------------------------------------ familles
 
     def lm_eval(self, dossier: Path, taches: str, limite: int, extra: list[str] | None = None, modeles=False) -> dict:
+        # Cache des réponses par profil et installation (le budget de jetons en fait partie) : une exécution
+        # interrompue reprend là où elle s'est arrêtée au lieu de tout redemander au modèle
+        cache = f"/bench/cache/lm-eval/{self.profil}-{getattr(self, 'config', 'sans-config')}"
         args = ["lm-eval", *self.options_modele(), "--taches", taches, "--limite", str(limite),
-                "--contexte", str(self.contexte), "--sortie", f"/bench/resultats/{dossier.parent.name}/{dossier.name}", *(extra or [])]
+                "--contexte", str(self.contexte), "--sortie", f"/bench/resultats/{dossier.parent.name}/{dossier.name}",
+                "--cache", cache, *(extra or [])]
         self.docker_banc(args, modeles=modeles)
         return lire_score(dossier)
 
@@ -426,6 +434,7 @@ def cmd_lancer(a) -> None:
     b.rendre_droits()  # reste d'une exécution précédente faite en root
     inst = b.installation(servi)
     config = hashlib.sha256(json.dumps(inst, sort_keys=True).encode()).hexdigest()[:8]
+    b.config = config
     date = time.strftime("%Y-%m-%d_%H%M")
     dossier = b.bench / "resultats" / f"{date}_{b.profil}"
     dossier.mkdir(parents=True, exist_ok=True)
