@@ -103,6 +103,15 @@ conteneurs = "docker compose ps -a"
 gpu = "nvidia-smi"
 reglages = "grep -E '^(COMPOSE_FILE|VLLM_)' .env | sed -E 's/^(VLLM_API_KEY)=.*/\\1=…/'"
 
+# python3 -m bench campagne : phases 0 à 6 à la suite (pas de réseau ni de sonde distante sur le PC de test)
+[profils.pc-test.campagne]
+commande_rag = "docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag --profil pc-test"
+endurance_heures = 1
+endurance_devs = 2
+pannes_rapides = ["litellm-redemarrage"]
+[profils.pc-test.campagne.sondes]
+pc = ""
+
 [[profils.pc-test.pannes]]
 nom = "vllm-arret"
 role = "code-agent"
@@ -205,6 +214,24 @@ spark2-gpu = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark19e5@192.168.
 memoire = "free -h"
 reglages = "grep -E '^(COMPOSE_FILE|VLLM_|DUO_)' .env | sed -E 's/^(VLLM_API_KEY)=.*/\\1=…/'; cat .env.vllm 2>/dev/null"
 version = "git log --oneline -1; git branch --show-current"
+
+# python3 -m bench campagne : phases 0 à 6 à la suite, lancée sur le Spark 1 dans tmux (≈ 15 h, endurance comprise).
+# Essai à blanc de toute la chaîne d'abord : python3 -m bench campagne --rapide (≈ 1 h).
+[profils.spark.campagne]
+commande_rag = "docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag --profil spark"
+endurance_heures = 8
+endurance_devs = 21
+pannes_rapides = ["litellm-redemarrage"]   # en --rapide : pas de redémarrage de vLLM (≈ 11 min)
+
+[profils.spark.campagne.reseau]            # variables de bench/reseau.sh (phase 0), par le câble
+NOEUDS = "192.168.100.10 192.168.100.11"
+IB_DEV = "rocep1s0f0"
+IFACE = "enp1s0f0np0"
+NCCL_HCA = "rocep1s0f0,roceP2p1s0f0"
+
+[profils.spark.campagne.sondes]            # phase 4 : "" = sonde locale, sinon par ssh
+spark1 = ""
+spark2 = "admin_spark19e5@192.168.100.11"
 
 # Pas de modèle de repli en duo : chaque panne coupe le service, on mesure le temps de retour (< 10 min).
 [[profils.spark.pannes]]

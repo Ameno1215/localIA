@@ -118,6 +118,13 @@ commande = '''{panne}'''
 [profils.test.journaux.commandes]
 debut = "echo debut={{debut}}"
 echec = "echo raté >&2; exit 3"
+[profils.test.campagne]
+endurance_heures = 0.003
+[profils.test.campagne.args]
+endurance = ["--fenetre", "3"]
+limites = ["--tests", "trop-long,sans-max"]
+[profils.test.campagne.sondes]
+local = ""
 [profils.test.qualite]
 taches = "bench/donnees/taches"
 commande_agent = ["sh", "{agent}"]
@@ -241,6 +248,16 @@ commande_agent = ["sh", "{agent}"]
         sortie = self.bench("rapport")
         self.assertIn("Go / no-go", sortie)
         self.assertIn("Genou de code-agent", sortie)
+
+    def test_9_campagne(self):
+        sortie = self.bench("campagne", "--phases", "0,1,4-6", timeout=300)
+        self.assertIn("Bilan de la campagne", sortie)
+        self.assertIn("Go / no-go", sortie)
+        c = self.resultat("campagne")
+        etats = {b["phase"]: b["etat"] for b in c["phases"]}
+        self.assertEqual(etats, {0: "sautée", 1: "ok", 4: "ok", 5: "ok", 6: "ok"}, c)
+        self.assertIn("panne-simulee", next(b["note"] for b in c["phases"] if b["phase"] == 5))
+        self.assertTrue(list(self.tmp.glob("resultats/sonde-local-*.csv")))
 
 
 if __name__ == "__main__":

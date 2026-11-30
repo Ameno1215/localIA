@@ -10,6 +10,7 @@ Commandes (dans l'ordre du plan de test) :
   limites    phase 6 : prompts trop longs, clé gourmande, max_tokens absent, appels d'outils
   qualite    phase 7 : tickets internes résolus par OpenCode, questions vision
   rapport    tableau go / no-go à partir des derniers résultats
+  campagne   phases 0 à 6 à la suite en une commande, puis le rapport (--rapide : essai à blanc)
   journaux   copie les journaux de la dernière heure (vLLM, LiteLLM, Spark 2…) dans resultats/journaux/
 La phase 0 (réseau) est le script bench/reseau.sh.
 
@@ -34,6 +35,7 @@ COMMANDES = {
     "qualite": "bench.qualite",
     "rapport": "bench.rapport",
     "journaux": "bench.journaux",
+    "campagne": "bench.campagne",
 }
 
 

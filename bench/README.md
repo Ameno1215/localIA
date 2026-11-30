@@ -23,6 +23,34 @@ python3 -m bench --help
    python3 -m bench calibrer
    ```
 
+## Tout lancer d'un coup
+
+Sur le Spark 1, dans `tmux` (la campagne dure environ 15 h, endurance de 8 h comprise) :
+
+```bash
+python3 -m bench campagne
+```
+
+La commande enchaîne les phases 0 à 6, puis affiche le tableau go / no-go. Chaque phase tourne dans son propre processus, avec ses journaux. Une phase en échec n'arrête pas les suivantes ; le bilan final dit lesquelles ont réussi, échoué ou été sautées, et il est enregistré dans `resultats/campagne-*.json`.
+
+**Commence par un essai à blanc** de toute la chaîne, avec des paliers et des durées réduits (environ 1 h) :
+
+```bash
+python3 -m bench campagne --rapide
+```
+
+Les options utiles :
+- `--phases 1-3,6` : ne jouer qu'une partie des phases ;
+- `--endurance-heures 0` : sauter la phase 4 ;
+- `--pannes-manuelles` : jouer aussi les pannes sans `commande` (câble débranché, Spark 2 redémarré), ce qui demande d'être devant le terminal ;
+- `--arreter-sur-echec` : s'arrêter à la première phase en échec.
+
+Par défaut, la campagne tourne sans surveillance : la phase 5 ne joue que les pannes qui ont une `commande`. La phase 1 calibre d'abord si ce n'est pas déjà fait. Les réglages sont dans `[profils.<nom>.campagne]` de [config.toml](config.toml) :
+- variables du réseau pour la phase 0 ;
+- commande Docker de la phase 3 ;
+- durée de l'endurance, nombre de développeurs virtuels et sondes thermiques de chaque nœud pour la phase 4 ;
+- pannes de l'essai rapide.
+
 ## Les phases
 
 | Phase | Commande | Durée (Spark) | Ce qui est mesuré |
@@ -35,6 +63,7 @@ python3 -m bench --help
 | 5 Pannes | `python3 -m bench pannes` | ½ j | Durée d'impact vue par les clients, erreurs, modèle de repli |
 | 6 Limites | `python3 -m bench limites` | ½ j | Prompt trop long, clé gourmande (429), `max_tokens` absent, appels d'outils mal formés |
 | 7 Qualité | `python3 -m bench qualite [--vision]` | 2–3 j | Tickets internes résolus par OpenCode, contrôles C, questions vision |
+| 0 à 6 | `python3 -m bench campagne` | ≈ 15 h | Toutes les phases à la suite, puis le rapport (voir plus haut) |
 | — | `python3 -m bench rapport` | — | Tableau go / no-go à partir du dernier résultat de chaque phase |
 | — | `python3 -m bench journaux` | — | Copie des journaux de la dernière heure (voir plus bas) |
 
