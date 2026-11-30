@@ -42,11 +42,15 @@ def lignes(cfg):
         L.append((controle, critere, phase, "⏳" if reussi is None else ("✅" if reussi else "❌"), mesure))
 
     # Phase 0
+    critere_res = "écart NCCL < 5 % sur 3 essais, débits ≥ seuils, 0 drop/discard"
     if res:
-        ajout("Bande passante NCCL stable, zéro perte RoCE", "écart < 5 % sur 3 essais", "0", res.get("reussi"),
-              f"écart {res.get('ecart_max')}, pertes {sum(res.get('pertes', {}).values())}")
+        nccl = [x for v in res.get("nccl_bus_go_s", {}).values() for x in v]
+        ib = [p["gbits"] for p in res.get("paires", [])]
+        ajout("Réseau : NCCL stable et rapide, zéro perte RoCE", critere_res, "0", res.get("reussi"),
+              f"NCCL min {min(nccl, default=0)} Go/s, ib_write_bw {ib} Gb/s, écart {res.get('ecart_max')}, "
+              f"pertes {sum(res.get('pertes', {}).values())}, pauses {sum(res.get('pauses', {}).values())}")
     else:
-        ajout("Bande passante NCCL stable, zéro perte RoCE", "écart < 5 % sur 3 essais", "0", None, "—")
+        ajout("Réseau : NCCL stable et rapide, zéro perte RoCE", critere_res, "0", None, "—")
 
     # Phase 1
     for nom_role, seuil, lng, critere in (

@@ -43,7 +43,8 @@ Les options utiles :
 - `--phases 1-3,6` : ne jouer qu'une partie des phases ;
 - `--endurance-heures 0` : sauter la phase 4 ;
 - `--pannes-manuelles` : jouer aussi les pannes sans `commande` (câble débranché, Spark 2 redémarré), ce qui demande d'être devant le terminal ;
-- `--arreter-sur-echec` : s'arrêter à la première phase en échec.
+- `--arreter-sur-echec` : s'arrêter à la première phase en échec ;
+- `--duo-allume` : phase 0 sans arrêter vLLM (pas de redémarrage de 11 min, mais des mesures moins propres).
 
 Par défaut, la campagne tourne sans surveillance : la phase 5 ne joue que les pannes qui ont une `commande`. La phase 1 calibre d'abord si ce n'est pas déjà fait. Les réglages sont dans `[profils.<nom>.campagne]` de [config.toml](config.toml) :
 - variables du réseau pour la phase 0 ;
@@ -71,13 +72,35 @@ Les résultats (JSON) et les rapports (Markdown) vont dans `bench/resultats/`, q
 
 ### Phase 0 : le câble du duo
 
-Depuis le Spark 1, avec les IP du câble et le compte de chaque Spark déclaré dans `~/.ssh/config` (`Host 192.168.100.11`, `User admin_spark19e5` ; de même pour `192.168.100.10`), pour que `ssh`, `ib_write_bw` et `mpirun` passent tous par le câble :
+Depuis le Spark 1, avec le compte et l'IP du câble de chaque Spark :
 
 ```bash
-NOEUDS="192.168.100.10 192.168.100.11" IB_DEV=rocep1s0f0 IFACE=enp1s0f0np0 NCCL_HCA=rocep1s0f0,roceP2p1s0f0 ./bench/reseau.sh
+NOEUDS="admin_spark4c7c@192.168.100.10 admin_spark19e5@192.168.100.11" IB_DEV=rocep1s0f0 IFACE=enp1s0f0np0 NCCL_HCA=rocep1s0f0,roceP2p1s0f0 ./bench/reseau.sh
 ```
 
-Attendu : 90 à 100 Gb/s pour `ib_write_bw` (une moitié du port, SPARK-DUO.md section 3.4). Il faut `perftest`, `nccl-tests` et MPI sur les deux Spark.
+Le script pilote les deux Spark en ssh, **y compris le Spark 1 lui-même**, et ne demande jamais de mot de passe. Au départ, il vérifie l'accès par clé à chaque nœud ; s'il manque, il s'arrête et affiche les commandes à lancer une fois. Sur le duo, depuis le Spark 1 :
+
+```bash
+ssh-copy-id admin_spark4c7c@192.168.100.10
+```
+
+```bash
+ssh-copy-id admin_spark19e5@192.168.100.11
+```
+
+(précédées de `ssh-keygen -t ed25519` s'il n'y a pas encore de clé). La même clé sert aux journaux, aux sondes thermiques et à la panne `spark2-ray-worker`.
+
+Ce que la phase vérifie, chaque point donnant ✅ ou ❌ :
+- **`nccl_stable`** : écart de moins de 5 % entre les 3 essais NCCL ;
+- **`nccl_debit`** : chaque essai NCCL dépasse `NCCL_MIN_GO_S`. En dessous, NCCL est sans doute retombé en TCP (`NET/Socket`), stable mais lent ;
+- **`ib_debit`** : `ib_write_bw` dépasse `IB_MIN_GBITS`. On attend 90 à 100 Gb/s pour une moitié du port (SPARK-DUO.md, section 3.4) ;
+- **`zero_perte`** : aucun compteur `drop` ou `discard` n'augmente. Les trames `pause` (contrôle de flux RoCE, normal en charge) sont relevées à part, sans faire échouer la phase.
+
+Les seuils valent 0 (pas de seuil) quand on lance le script à la main sans les fixer. En campagne, ils viennent du profil : 80 Gb/s et 10 Go/s sur le duo. Le plancher NCCL est une estimation, à ajuster après la première mesure.
+
+La mesure doit se faire **pile arrêtée** : vLLM occupe 68 % de la mémoire GPU et utilise le même câble. La campagne arrête vLLM et le `ray-worker` du Spark 2, mesure, les relance (Spark 2 d'abord), puis attend que vLLM réponde avant la phase 1, soit environ 11 minutes. Elle relance même si la phase 0 échoue ou si tu fais Ctrl+C. `--duo-allume` mesure sans rien arrêter.
+
+Il faut `perftest`, `nccl-tests` et Open MPI sur les deux Spark.
 
 ### Phase 1 : à quoi sert chaque mode
 

@@ -259,6 +259,26 @@ commande_agent = ["sh", "{agent}"]
         self.assertIn("panne-simulee", next(b["note"] for b in c["phases"] if b["phase"] == 5))
         self.assertTrue(list(self.tmp.glob("resultats/sonde-local-*.csv")))
 
+    def test_10_campagne_reseau_arret_relance(self):
+        trace = self.tmp / "pile.txt"
+        cfg = self.tmp / "config-reseau.toml"
+        cfg.write_text(Path(self.env["BENCH_CONFIG"]).read_text().replace("[profils.test.campagne]\n", f"""[profils.test.campagne]
+arret_avant_reseau = ["echo arret >> {trace}"]
+relance_apres_reseau = ["echo relance >> {trace}"]
+attente_vllm_s = 30
+[profils.test.campagne.reseau]
+NOEUDS = "personne@127.0.0.1"
+IB_DEV = "x"
+IFACE = "y"
+"""))
+        p = subprocess.run([sys.executable, "-m", "bench", "campagne", "--phases", "0"], cwd=DEPOT, stdin=subprocess.DEVNULL,
+                           env={**self.env, "BENCH_CONFIG": str(cfg)}, capture_output=True, text=True, timeout=120)
+        # Pas d'accès ssh par clé : reseau.sh s'arrête sans demander de mot de passe, la pile est quand même relancée
+        self.assertIn("ssh-copy-id personne@127.0.0.1", p.stdout)
+        self.assertEqual(trace.read_text().split(), ["arret", "relance"])
+        self.assertIn("vLLM prêt", p.stdout)
+        self.assertEqual(self.resultat("campagne")["phases"][0]["etat"], "échec (code 2)")
+
 
 if __name__ == "__main__":
     unittest.main()

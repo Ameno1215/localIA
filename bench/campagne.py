@@ -9,7 +9,9 @@ Chaque phase tourne dans son propre processus (journaux collectés comme d'habit
 n'arrête pas les suivantes, sauf avec --arreter-sur-echec. Ctrl+C arrête la campagne et affiche le bilan.
 
 Réglages dans [profils.<nom>.campagne] (voir config.toml) :
-  - phase 0 : variables de bench/reseau.sh dans `reseau` ; sans elles, la phase est sautée ;
+  - phase 0 : variables de bench/reseau.sh dans `reseau` ; sans elles, la phase est sautée. La pile est
+    arrêtée avant (`arret_avant_reseau`) et relancée après (`relance_apres_reseau`), même en cas d'échec,
+    puis la campagne attend que vLLM réponde (`attente_vllm_s`) avant la phase 1. --duo-allume : ne rien arrêter ;
   - phase 3 : `commande_rag` (dans le réseau Docker sur le Spark) ;
   - phase 4 : `endurance_heures`, `endurance_devs`, `sondes` (nœud → "" pour la machine locale, ou user@hôte) ;
   - phase 5 : seuls les scénarios qui ont une `commande` sont joués (campagne sans surveillance),
@@ -24,7 +26,7 @@ import sys
 import time
 from pathlib import Path
 
-from bench.commun import DEPOT, charger_config, dossier_resultats
+from bench.commun import DEPOT, charger_config, dossier_resultats, requete
 
 ORDRE = [0, 1, 2, 3, 4, 5, 6]
 NOMS = {0: "réseau", 1: "capacité", 2: "charge", 3: "RAG", 4: "endurance", 5: "pannes", 6: "limites"}
@@ -45,6 +47,8 @@ def options(p):
     p.add_argument("--pannes-manuelles", action="store_true",
                    help="jouer aussi les pannes sans commande (il faut être devant le terminal)")
     p.add_argument("--arreter-sur-echec", action="store_true", help="s'arrêter à la première phase en échec")
+    p.add_argument("--duo-allume", action="store_true",
+                   help="phase 0 sans arrêter vLLM (mesures moins propres, mais pas de redémarrage)")
 
 
 def lire_phases(texte: str) -> list[int]:
@@ -89,7 +93,36 @@ class Campagne:
         reseau = self.c.get("reseau")
         if not reseau:
             return None, "pas de section campagne.reseau dans le profil"
-        return self.lancer(["bash", "bench/reseau.sh"], env={k: str(v) for k, v in reseau.items()}), ""
+        code = None
+        arret = [] if self.args.duo_allume else self.c.get("arret_avant_reseau", [])
+        relance = [] if self.args.duo_allume else self.c.get("relance_apres_reseau", [])
+        note = "pile arrêtée pendant la mesure" if arret else "pile allumée pendant la mesure"
+        try:
+            for commande in arret:
+                print("Arrêt de la pile pour mesurer le réseau seul :")
+                self.lancer(commande, shell=True)
+            code = self.lancer(["bash", "bench/reseau.sh"], env={k: str(v) for k, v in reseau.items()})
+        finally:
+            for commande in relance:
+                self.lancer(commande, shell=True)
+            if relance and not self.attendre_vllm():
+                note += " ; ⚠ vLLM n'est pas revenu à temps"
+                code = code if code else 1
+        return code, note
+
+    def attendre_vllm(self) -> bool:
+        """Attend que chaque vLLM direct des rôles réponde sur /health (le duo met ~11 min à recharger)."""
+        delai = self.c.get("attente_vllm_s", 1800)
+        urls = sorted({r["direct"].rstrip("/") + "/health" for r in self.cfg.get("roles", {}).values()})
+        print(f"Attente de vLLM ({', '.join(urls)}), {delai / 60:.0f} min au plus…", flush=True)
+        t0, fin = time.time(), time.time() + delai
+        while time.time() < fin:
+            if all(requete("GET", u, timeout=5)[0] == 200 for u in urls):
+                print(f"  vLLM prêt en {(time.time() - t0) / 60:.1f} min.", flush=True)
+                return True
+            time.sleep(15)
+        print("  ⚠ vLLM ne répond toujours pas : les phases suivantes risquent d'échouer.")
+        return False
 
     def phase_1(self):
         if not (dossier_resultats() / "calibration.json").exists():

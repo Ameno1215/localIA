@@ -223,11 +223,25 @@ endurance_heures = 8
 endurance_devs = 21
 pannes_rapides = ["litellm-redemarrage"]   # en --rapide : pas de redémarrage de vLLM (≈ 11 min)
 
+# Phase 0 : vLLM et le ray-worker arrêtés pendant la mesure (mémoire GPU et câble libres), relancés ensuite
+# (Spark 2 d'abord), puis attente de vLLM (~11 min). --duo-allume pour mesurer sans rien arrêter.
+arret_avant_reseau = [
+  "docker compose stop vllm",
+  "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose stop ray-worker'",
+]
+relance_apres_reseau = [
+  "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose start ray-worker'",
+  "docker compose start vllm",
+]
+attente_vllm_s = 1800
+
 [profils.spark.campagne.reseau]            # variables de bench/reseau.sh (phase 0), par le câble
-NOEUDS = "192.168.100.10 192.168.100.11"
+NOEUDS = "admin_spark4c7c@192.168.100.10 admin_spark19e5@192.168.100.11"   # compte@IP du câble
 IB_DEV = "rocep1s0f0"
 IFACE = "enp1s0f0np0"
 NCCL_HCA = "rocep1s0f0,roceP2p1s0f0"
+IB_MIN_GBITS = 80      # une moitié du port : 90 à 100 Gb/s attendus (SPARK-DUO.md, 3.4)
+NCCL_MIN_GO_S = 10     # plancher sous lequel NCCL est sans doute retombé en TCP ; à ajuster après la 1re mesure
 
 [profils.spark.campagne.sondes]            # phase 4 : "" = sonde locale, sinon par ssh
 spark1 = ""
@@ -244,7 +258,7 @@ commande = "docker compose restart vllm"
 nom = "spark2-ray-worker"
 role = "code-agent"
 consigne = "Redémarrage du ray-worker du Spark 2 : vLLM perd sa moitié du modèle, plante et redémarre seul."
-commande = "ssh admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose restart ray-worker'"
+commande = "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose restart ray-worker'"
 
 [[profils.spark.pannes]]
 nom = "cable-qsfp"
