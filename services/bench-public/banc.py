@@ -85,7 +85,7 @@ def chat(a, contenu: str) -> dict:
     for essai in range(3):
         t0 = time.perf_counter()
         try:
-            with urllib.request.urlopen(req, timeout=3600) as r:
+            with urllib.request.urlopen(req, timeout=max(3600, a.max_tokens // 8 + 900)) as r:
                 res = json.load(r)
             choix = res["choices"][0]
             msg = choix.get("message") or {}
@@ -228,7 +228,9 @@ def cmd_lm_eval(a) -> None:
     sortie = Path(a.sortie)
     taches = [t for t in a.taches.split(",") if t]
     args = {"model": a.modele, "base_url": a.url.rstrip("/") + "/chat/completions", "num_concurrent": a.concurrence,
-            "max_retries": 3, "timeout": 3600, "tokenized_requests": False, "max_length": a.contexte,
+            # Délai par requête proportionnel au budget de sortie (8 jetons/s au pire, sous charge) : à 131k jetons,
+            # une réponse peut prendre plus de 4 h, et un délai fixe d'1 h faisait échouer toute la famille à la fin
+            "max_retries": 2, "timeout": max(3600, a.max_tokens // 8 + 900), "tokenized_requests": False, "max_length": a.contexte,
             "max_gen_toks": a.max_tokens, "think_end_token": "</think>"}
     metadata = None
     if any(t.startswith(("niah_", "ruler")) for t in taches):
@@ -254,9 +256,18 @@ def cmd_lm_eval(a) -> None:
     if not taches:
         sys.exit("aucune tâche lm-eval utilisable (jeux absents : ./scripts/bench-public.py preparer)")
     t0 = time.time()
-    res = lm_eval.simple_evaluate(model="local-chat-completions", model_args=args, tasks=taches,
-                                  limit=a.limite or None, apply_chat_template=True, fewshot_as_multiturn=True,
-                                  gen_kwargs=gen, log_samples=True, metadata=metadata)
+    if a.cache:
+        print(f"Cache des réponses : {a.cache}_rank0.db (une relance identique reprend les réponses déjà obtenues)", flush=True)
+    try:
+        res = lm_eval.simple_evaluate(model="local-chat-completions", model_args=args, tasks=taches,
+                                      limit=a.limite or None, apply_chat_template=True, fewshot_as_multiturn=True,
+                                      gen_kwargs=gen, log_samples=True, metadata=metadata, use_cache=a.cache or None)
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        print("✗ lm-eval interrompu" + (" : les réponses déjà obtenues sont dans le cache, relancer la même commande "
+                                        "pour reprendre" if a.cache else ""), flush=True)
+        sys.exit(1)
     scores = {}
     for tache, metriques in (res.get("results") or {}).items():
         scores |= score_principal(tache, metriques)
@@ -501,6 +512,7 @@ def main() -> None:
     p.add_argument("--contexte", type=int, default=131072, help="longueur maximale du profil")
     p.add_argument("--tokenizer", help="dossier du modèle, pour RULER")
     p.add_argument("--longueurs", default="8192,32768", help="RULER : longueurs testées")
+    p.add_argument("--cache", help="base SQLite des réponses (reprise après interruption)")
     p.set_defaults(f=cmd_lm_eval)
     p = sp.add_parser("code-gen")
     options_modele(p)
