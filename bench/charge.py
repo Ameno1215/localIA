@@ -20,7 +20,7 @@ import threading
 import time
 
 from bench.commun import (Generateur, Surveillance, afficher_palier, centile, chat, charger_config,
-                          cle_maitre, requete, resumer, sauver)
+                          cle_maitre, cle_metriques, requete, resumer, sauver)
 
 
 def options(p):
@@ -173,7 +173,7 @@ def lancer(args):
         else:
             for n in paliers:
                 print(f"\n=== Palier : {n} développeurs virtuels, {duree:.0f} s ===")
-                surv = Surveillance(cfg.get("metriques", []))
+                surv = Surveillance(cfg.get("metriques", []), cle=cle_metriques(cfg))
                 surv.start()
                 equipe.palier = n
                 t0, debut = time.monotonic(), time.time()
@@ -214,7 +214,7 @@ def _endurance(cfg, equipe, devs, duree, fenetre):
     fenetres = []
     t_debut = time.time()
     while time.time() - t_debut < duree:
-        surv = Surveillance(cfg.get("metriques", []))
+        surv = Surveillance(cfg.get("metriques", []), cle=cle_metriques(cfg))
         surv.start()
         debut = time.time()
         equipe.stop.wait(min(fenetre, duree - (debut - t_debut)))

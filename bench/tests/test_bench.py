@@ -37,6 +37,8 @@ class TestUnitaires(unittest.TestCase):
         os.environ["BENCH_TEST_CLE_VLLM"] = "sk-vllm"
         try:
             self.assertEqual(commun.cle_directe({"cle_env": "BENCH_TEST_CLE_VLLM"}, "maitre"), "sk-vllm")
+            self.assertEqual(commun.cle_metriques({"metriques_cle_env": "BENCH_TEST_CLE_VLLM"}), "sk-vllm")
+            self.assertEqual(commun.cle_metriques({}), "")
         finally:
             del os.environ["BENCH_TEST_CLE_VLLM"]
         with self.assertRaises(SystemExit):

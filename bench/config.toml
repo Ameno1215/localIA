@@ -132,6 +132,7 @@ role_vision = ""            # pas de modèle vision sur le PC de test
 [profils.spark]
 passerelle = "http://127.0.0.1:4000"
 metriques = ["http://127.0.0.1:8000/metrics"]
+metriques_cle_env = "VLLM_API_KEY"   # vLLM protège aussi /metrics quand VLLM_API_KEY est fixée
 
 [profils.spark.roles.code-agent]
 modele = "qwen-local"

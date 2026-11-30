@@ -74,6 +74,11 @@ def cle_directe(r: dict, defaut: str = "") -> str:
     return valeur
 
 
+def cle_metriques(cfg: dict) -> str:
+    """Clé pour lire /metrics : vLLM la protège avec VLLM_API_KEY quand celle-ci est fixée (duo)."""
+    return cle_directe({"cle_env": cfg.get("metriques_cle_env")})
+
+
 def role(cfg: dict, nom: str) -> dict:
     try:
         return cfg["roles"][nom]
@@ -311,10 +316,10 @@ ALIAS = {
 _MAX = {"kv"}   # jauges en pourcentage : on garde le max des séries, pas la somme
 
 
-def lire_metriques(url: str, timeout: float = 5) -> dict | None:
-    statut, texte, _ = requete("GET", url, timeout=timeout)
+def lire_metriques(url: str, timeout: float = 5, cle: str = "") -> dict | None:
+    statut, texte, _ = requete("GET", url, cle=cle, timeout=timeout)
     if statut != 200 or not isinstance(texte, str):
-        return None
+        return {"_statut": statut}
     series = defaultdict(list)
     for ligne in texte.splitlines():
         if ligne.startswith("#"):
@@ -337,9 +342,9 @@ def lire_metriques(url: str, timeout: float = 5) -> dict | None:
 class Surveillance(threading.Thread):
     """Relève les métriques vLLM pendant un essai : maxima des jauges, deltas des compteurs."""
 
-    def __init__(self, urls: list[str], periode: float = 2.0):
+    def __init__(self, urls: list[str], periode: float = 2.0, cle: str = ""):
         super().__init__(daemon=True)
-        self.urls, self.periode = list(urls or []), periode
+        self.urls, self.periode, self.cle = list(urls or []), periode, cle
         self._fin = threading.Event()
         self.premier, self.dernier = {}, {}
         self.kv_max, self.attente_max, self.en_cours_max = {}, {}, {}
@@ -347,8 +352,11 @@ class Surveillance(threading.Thread):
 
     def _relever(self):
         for url in self.urls:
-            m = lire_metriques(url)
-            if m is None:
+            m = lire_metriques(url, cle=self.cle)
+            if "_statut" in m:
+                if url not in self.injoignables:
+                    print(f"  ⚠ métriques injoignables : {url} (statut {m['_statut']}"
+                          f"{', clé manquante : metriques_cle_env dans le profil' if m['_statut'] == 401 else ''})")
                 self.injoignables.add(url)
                 continue
             self.premier.setdefault(url, m)
