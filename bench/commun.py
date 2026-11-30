@@ -474,4 +474,5 @@ def afficher_palier(etiquette: str, r: dict):
         return "—" if x is None else f"{x}{suffixe}"
     print(f"  {etiquette:<22} req={r['requetes']:<4} err={r['taux_erreur']:.1%}  "
           f"TTFT p95={f(r['ttft_p95_s'], 's'):<8} vitesse p95={f(r['vitesse_p95'], ' tok/s'):<12} "
-          f"ITL p99={f(r['itl_p99_ms'], 'ms'):<9} débit={f(r['debit_sortie'], ' tok/s')}", flush=True)
+          f"ITL p99={f(r['itl_p99_ms'], 'ms'):<9} débit={f(r['debit_sortie'], ' tok/s')}"
+          + (f"  erreurs={r['erreurs']}" if r.get("erreurs") else ""), flush=True)

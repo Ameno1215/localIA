@@ -154,6 +154,19 @@ commande_agent = ["sh", "{agent}"]
         self.assertIsNotNone(p["metriques"]["kv_max"])
         self.assertEqual({e["mode"] for e in r["roles"]["fast"]["essais"]}, {"froid", "prefixe"})
 
+    def test_1b_capacite_arret_si_injoignable(self):
+        cfg = self.tmp / "config-mort.toml"
+        cfg.write_text(Path(self.env["BENCH_CONFIG"]).read_text().replace(
+            '[profils.test.roles.code-agent]\nmodele = "faux"\ndirect = "http://127.0.0.1:',
+            '[profils.test.roles.code-agent]\nmodele = "faux"\ndirect = "http://127.0.0.1:1#'))
+        debut = time.monotonic()
+        p = subprocess.run([sys.executable, "-m", "bench", "capacite", "--roles", "code-agent", "--duree", "30",
+                            "--longueurs", "500", "--niveaux", "1"], cwd=DEPOT,
+                           env={**self.env, "BENCH_CONFIG": str(cfg)}, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("Arrêt : aucune requête n'aboutit (statut 0", p.stdout)
+        self.assertLess(time.monotonic() - debut, 20)
+
     def test_2_charge(self):
         self.bench("charge", "--creer-cles")
         r = self.resultat("charge")

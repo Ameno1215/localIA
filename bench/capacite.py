@@ -38,17 +38,34 @@ def _liste(texte, defaut):
     return [int(x) for x in texte.split(",")] if texte else list(defaut)
 
 
+ECHECS_ABANDON = 20
+
+
+def echec_total(mesures) -> str | None:
+    """Message d'arrêt si aucune requête du palier n'a abouti (clé refusée, vLLM injoignable…)."""
+    if not mesures or any(m.ok for m in mesures):
+        return None
+    m = mesures[-1]
+    aide = {0: "vLLM injoignable : vérifie l'adresse `direct` du rôle et que vLLM tourne",
+            401: "clé refusée : vérifie le profil (export BENCH_PROFIL=spark) et VLLM_API_KEY dans .env",
+            403: "clé refusée : vérifie le profil (export BENCH_PROFIL=spark) et VLLM_API_KEY dans .env"}
+    return f"aucune requête n'aboutit (statut {m.statut} {m.erreur[:150]}) — {aide.get(m.statut, 'voir l’erreur ci-dessus')}"
+
+
 def palier(base, cle, modele, concurrence, duree, fabrique, max_tokens, urls_metriques, cle_metriques=""):
     fin = time.monotonic() + duree
-    mesures, verrou = [], threading.Lock()
+    mesures, verrou, abandon = [], threading.Lock(), threading.Event()
 
     def client(i):
         k = 0
-        while time.monotonic() < fin:
+        while time.monotonic() < fin and not abandon.is_set():
             m = chat(base, cle, modele, fabrique(i, k), max_tokens=max_tokens, timeout=max(600, duree * 2))
             m.info = {"client": i, "rang": k}
             with verrou:
                 mesures.append(m)
+                # Inutile d'insister : clé refusée, serveur injoignable, ou tout échoue dès le départ
+                if m.statut in (0, 401, 403) or (len(mesures) >= ECHECS_ABANDON and not any(x.ok for x in mesures)):
+                    abandon.set()
             k += 1
 
     surv = Surveillance(urls_metriques, cle=cle_metriques)
@@ -83,7 +100,8 @@ def lancer(args):
         cle_m = cle_metriques(cfg)
         cmax = contexte_max(r["direct"], r["modele"], cle_d) or r.get("contexte_max")
         vmin = slo["vitesse_min"].get(nom_role, 20.0)
-        print(f"\n=== {nom_role} ({r['modele']} via {base}) — contexte max {cmax or 'inconnu'} ===")
+        print(f"\n=== {nom_role} ({r['modele']} via {base}, profil {cfg['nom_profil']}) — "
+              f"contexte max {cmax or 'inconnu'} ===")
         essais = []
         for mode in modes:
             for lng in longueurs:
@@ -123,6 +141,10 @@ def lancer(args):
                     res["tient"] = tient
                     paliers.append(res)
                     afficher_palier(f"{n} client(s) {'✅' if tient else '❌'}", res)
+                    arret = echec_total(mesures)
+                    if arret:
+                        print(f"\n✖ Arrêt : {arret}")
+                        return 1
                     if metriques.get("kv_max") is not None:
                         print(f"  {'':<22} KV max={metriques['kv_max']:.0%}  attente max={metriques['attente_max']}"
                               f"  préemptions={metriques['preemptions']}  cache préfixe={metriques['taux_cache_prefixe']}")
