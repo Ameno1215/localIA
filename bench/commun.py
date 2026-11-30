@@ -340,7 +340,7 @@ class Surveillance(threading.Thread):
     def __init__(self, urls: list[str], periode: float = 2.0):
         super().__init__(daemon=True)
         self.urls, self.periode = list(urls or []), periode
-        self._stop = threading.Event()
+        self._fin = threading.Event()
         self.premier, self.dernier = {}, {}
         self.kv_max, self.attente_max, self.en_cours_max = {}, {}, {}
         self.injoignables = set()
@@ -358,12 +358,12 @@ class Surveillance(threading.Thread):
                     d[url] = max(d.get(url, 0.0), m[nom])
 
     def run(self):
-        while not self._stop.is_set():
+        while not self._fin.is_set():
             self._relever()
-            self._stop.wait(self.periode)
+            self._fin.wait(self.periode)
 
     def arreter(self) -> dict:
-        self._stop.set()
+        self._fin.set()
         self.join(timeout=10)
         self._relever()
         return self.bilan()
