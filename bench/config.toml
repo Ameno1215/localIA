@@ -95,6 +95,14 @@ plafond_sans_max_tokens = 8192
 concurrence_outils = 4
 essais_outils = 20
 
+# Journaux copiés à la fin de chaque phase dans resultats/journaux/ ({debut} = début de la phase, UTC)
+[profils.pc-test.journaux.commandes]
+vllm = "docker compose logs --no-color --timestamps --since {debut} vllm"
+litellm = "docker compose logs --no-color --timestamps --since {debut} litellm"
+conteneurs = "docker compose ps -a"
+gpu = "nvidia-smi"
+reglages = "grep -E '^(COMPOSE_FILE|VLLM_)' .env | sed -E 's/^(VLLM_API_KEY)=.*/\\1=…/'"
+
 [[profils.pc-test.pannes]]
 nom = "vllm-arret"
 role = "code-agent"
@@ -181,6 +189,22 @@ requetes_gourmandes = 20
 plafond_sans_max_tokens = 8192
 concurrence_outils = 8
 essais_outils = 100
+
+# Journaux copiés à la fin de chaque phase dans resultats/journaux/ ({debut} = début de la phase, UTC).
+# Le démarrage de vLLM (arguments, cache de préfixe, MTP) est pris en entier : il précède souvent la phase.
+[profils.spark.journaux.commandes]
+vllm = "docker compose logs --no-color --timestamps --since {debut} vllm"
+vllm-demarrage = "docker compose logs --no-color vllm | grep -E 'non-default args|Initializing a V1|prefix|Mamba|speculative|KV cache|Maximum concurrency|Application startup' | cut -c1-2000"
+spec-decoding = "docker compose logs --no-color --since {debut} vllm | grep -E 'SpecDecoding|Prefix cache hit rate'"
+litellm = "docker compose logs --no-color --timestamps --since {debut} litellm"
+spark2-ray-worker = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose logs --no-color --timestamps --since {debut} ray-worker'"
+conteneurs = "docker compose ps -a"
+ray = "docker compose exec -T vllm ray status"
+gpu = "nvidia-smi"
+spark2-gpu = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark19e5@192.168.100.11 nvidia-smi"
+memoire = "free -h"
+reglages = "grep -E '^(COMPOSE_FILE|VLLM_|DUO_)' .env | sed -E 's/^(VLLM_API_KEY)=.*/\\1=…/'; cat .env.vllm 2>/dev/null"
+version = "git log --oneline -1; git branch --show-current"
 
 # Pas de modèle de repli en duo : chaque panne coupe le service, on mesure le temps de retour (< 10 min).
 [[profils.spark.pannes]]

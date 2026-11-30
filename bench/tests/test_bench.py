@@ -115,6 +115,9 @@ nom = "panne-simulee"
 role = "code-agent"
 consigne = "panne de 3 s"
 commande = '''{panne}'''
+[profils.test.journaux.commandes]
+debut = "echo debut={{debut}}"
+echec = "echo raté >&2; exit 3"
 [profils.test.qualite]
 taches = "bench/donnees/taches"
 commande_agent = ["sh", "{agent}"]
@@ -153,6 +156,15 @@ commande_agent = ["sh", "{agent}"]
         self.assertEqual(p["taux_erreur"], 0)
         self.assertIsNotNone(p["metriques"]["kv_max"])
         self.assertEqual({e["mode"] for e in r["roles"]["fast"]["essais"]}, {"froid", "prefixe"})
+        # Journaux collectés en fin de phase, une commande en échec ne bloque rien
+        d = sorted((self.tmp / "resultats/journaux").glob("capacite-*"))[-1]
+        bilan = json.loads((d / "bilan.json").read_text())
+        self.assertEqual(bilan["code_retour_phase"], 0)
+        self.assertEqual(bilan["commandes"]["echec"]["code"], 3)
+        self.assertRegex((d / "debut.txt").read_text(), r"debut=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+        self.assertIn("raté", (d / "echec.txt").read_text())
+        self.bench("journaux", "--minutes", "5")
+        self.assertTrue(list((self.tmp / "resultats/journaux").glob("manuel-*/debut.txt")))
 
     def test_1b_capacite_arret_si_injoignable(self):
         cfg = self.tmp / "config-mort.toml"

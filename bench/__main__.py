@@ -10,11 +10,18 @@ Commandes (dans l'ordre du plan de test) :
   limites    phase 6 : prompts trop longs, clé gourmande, max_tokens absent, appels d'outils
   qualite    phase 7 : tickets internes résolus par OpenCode, questions vision
   rapport    tableau go / no-go à partir des derniers résultats
+  journaux   copie les journaux de la dernière heure (vLLM, LiteLLM, Spark 2…) dans resultats/journaux/
 La phase 0 (réseau) est le script bench/reseau.sh.
+
+À la fin des phases capacite, charge, rag, pannes et limites, les journaux de la période (vLLM, LiteLLM, Spark 2…)
+sont copiés dans resultats/journaux/ si le profil a une section `journaux` (désactiver : --sans-journaux).
 """
 import argparse
 import importlib
 import sys
+
+from bench import journaux
+from bench.commun import charger_config
 
 COMMANDES = {
     "calibrer": "bench.calibrer",
@@ -26,6 +33,7 @@ COMMANDES = {
     "limites": "bench.limites",
     "qualite": "bench.qualite",
     "rapport": "bench.rapport",
+    "journaux": "bench.journaux",
 }
 
 
@@ -38,9 +46,23 @@ def main():
     p = argparse.ArgumentParser(prog=f"python3 -m bench {nom}", description=module.__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--profil", help="profil de bench/config.toml (défaut : BENCH_PROFIL ou profil_defaut)")
+    p.add_argument("--sans-journaux", action="store_true", help="ne pas collecter les journaux en fin de phase")
     module.options(p)
     args = p.parse_args(sys.argv[2:])
-    sys.exit(module.lancer(args) or 0)
+    if args.sans_journaux or nom not in journaux.PHASES:
+        sys.exit(module.lancer(args) or 0)
+    debut, code = journaux.debut_utc(), None
+    try:
+        code = module.lancer(args) or 0
+    except KeyboardInterrupt:
+        code = 130
+        print("\nInterrompu.")
+    finally:
+        try:
+            journaux.collecter(charger_config(args.profil), nom, debut, code)
+        except (Exception, SystemExit) as e:          # la collecte ne doit jamais masquer le résultat de la phase
+            print(f"⚠ collecte des journaux impossible : {e}")
+    sys.exit(code)
 
 
 if __name__ == "__main__":

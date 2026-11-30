@@ -36,6 +36,7 @@ python3 -m bench --help
 | 6 Limites | `python3 -m bench limites` | ½ j | Prompt trop long, clé gourmande (429), `max_tokens` absent, appels d'outils mal formés |
 | 7 Qualité | `python3 -m bench qualite [--vision]` | 2–3 j | Tickets internes résolus par OpenCode, contrôles C, questions vision |
 | — | `python3 -m bench rapport` | — | Tableau go / no-go à partir du dernier résultat de chaque phase |
+| — | `python3 -m bench journaux` | — | Copie des journaux de la dernière heure (voir plus bas) |
 
 Les résultats (JSON) et les rapports (Markdown) vont dans `bench/resultats/`, qui n'est pas versionné. Chaque commande accepte `--help`. Les durées et les paliers viennent de la config et se surchargent en ligne de commande, par exemple `--niveaux 1,4,16 --duree 60`.
 
@@ -114,6 +115,28 @@ Pour chaque ticket, la suite :
 4. décide de la réussite avec `verifier`, puis avec les `controles` (absence de `malloc`, cppcheck…).
 
 ⚠ L'agent exécute ses commandes sans demander : ne pointe jamais `taches` vers un vrai dossier de travail.
+
+## Journaux
+
+À la fin des phases `capacite`, `charge`, `rag`, `pannes` et `limites`, la suite copie les journaux de la période du test dans `bench/resultats/journaux/<phase>-<date>/`, avec un fichier par commande et un `bilan.json`. Elle le fait même si la phase échoue ou si tu l'interromps avec Ctrl+C.
+
+Les commandes viennent de la section `journaux.commandes` du profil. Sur le duo :
+- `vllm` et `litellm` : leurs journaux depuis le début de la phase ;
+- `vllm-demarrage` : arguments, cache de préfixe, MTP, mémoire KV ;
+- `spec-decoding` : taux d'acceptation du MTP et taux de réussite du cache de préfixe ;
+- `spark2-ray-worker` et `spark2-gpu` : le Spark 2, par ssh sur le câble ;
+- `ray`, `gpu`, `memoire`, `conteneurs` : l'état du duo ;
+- `reglages` et `version` : les variables `VLLM_*` et `DUO_*` de `.env` (avec `VLLM_API_KEY` masquée), et le commit utilisé.
+
+Une commande qui échoue n'arrête rien, et son code de retour est noté dans `bilan.json`. Pour désactiver la collecte : `--sans-journaux`. Dans le conteneur de la phase 3, elle est sautée automatiquement.
+
+À la main, par exemple après un incident :
+
+```bash
+python3 -m bench journaux --minutes 120
+```
+
+Relis le dossier avant de le transmettre : les journaux de LiteLLM peuvent contenir des noms de clés ou d'utilisateurs.
 
 ## Tester la suite elle-même
 
