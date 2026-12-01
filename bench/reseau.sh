@@ -18,7 +18,12 @@
 # Un NCCL retombé en TCP (NET/Socket) reste stable mais lent : sans seuil, il passerait.
 # Lancer la stack ARRÊTÉE (vLLM occupe la mémoire GPU et le câble) : la campagne s'en charge.
 # Résultat : bench/resultats/reseau-<date>.json, lu par « python3 -m bench rapport ».
+#
+#   --verifier : vérifie seulement l'accès ssh et les outils sur chaque nœud (rien n'est mesuré).
+#   MPI_EXTRA : options ajoutées à mpirun (ex. "-x NCCL_DEBUG=INFO" pour voir NET/IB ou NET/Socket).
 set -euo pipefail
+VERIFIER=0
+[[ ${1:-} == --verifier ]] && VERIFIER=1
 cd "$(dirname "$0")/.."
 
 ENTREES=(${NOEUDS:-spark1 spark2 spark3 spark4})
@@ -60,6 +65,27 @@ if (( ${#manque[@]} )); then
   exit 2
 fi
 
+echo "== Outils"
+manque=()
+command -v mpirun > /dev/null || manque+=("mpirun (Open MPI) sur cette machine")
+for n in "${NOEUDS[@]}"; do
+  for outil in ib_write_bw ethtool mpirun; do
+    s "$n" "command -v $outil" > /dev/null 2>&1 || manque+=("$outil sur $n")
+  done
+  s "$n" "test -x $NCCL_TESTS/all_reduce_perf" 2>/dev/null || manque+=("$NCCL_TESTS/all_reduce_perf sur $n")
+done
+if (( ${#manque[@]} )); then
+  echo "  Manquant :"
+  printf '    - %s\n' "${manque[@]}"
+  echo
+  echo "  Sur chaque Spark : sudo apt install perftest ethtool openmpi-bin libopenmpi-dev"
+  echo "  puis nccl-tests compilé avec MPI, au MÊME chemin sur tous les nœuds (NCCL_TESTS, défaut /opt/nccl-tests/build)."
+  echo "  Détail : bench/README.md, phase 0."
+  exit 3
+fi
+echo "  ok : ib_write_bw, ethtool, mpirun, all_reduce_perf sur ${NOEUDS[*]}"
+(( VERIFIER )) && exit 0
+
 compteurs() {  # somme des compteurs de l'interface RoCE d'un nœud dont le nom correspond à $2
   s "$1" "ethtool -S $IFACE" 2>/dev/null | grep -Ei "$2" | awk -F: '{s+=$2} END {print s+0}'
 }
@@ -94,15 +120,23 @@ for ((i = 0; i < ${#NOEUDS[@]}; i++)); do
 done
 
 echo "== NCCL all_reduce_perf"
+DATE=$(date +%Y%m%d-%H%M%S)
 : > "$TMP/nccl"
 for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tous (une fois en duo)
   hotes=$(IFS=,; echo "${NOEUDS[*]:0:$nb}")
   for ((e = 1; e <= ESSAIS; e++)); do
-    bus=$(mpirun -np "$nb" -H "$hotes" --mca plm_rsh_agent "ssh -F $SSHCFG" \
+    journal="$SORTIE/reseau-nccl-$DATE-$nb-noeuds-essai-$e.log"
+    # shellcheck disable=SC2086
+    mpirun -np "$nb" -H "$hotes" --mca plm_rsh_agent "ssh -F $SSHCFG" \
       -x NCCL_IB_HCA="$NCCL_HCA" -x NCCL_SOCKET_IFNAME="$IFACE" -x NCCL_IB_GID_INDEX="${NCCL_GID_INDEX:-3}" \
-      "$NCCL_TESTS/all_reduce_perf" -b 8 -e 4G -f 2 -g 1 2>&1 \
-      | awk -F: '/Avg bus bandwidth/ {gsub(/ /, "", $2); print $2}')
+      ${LD_LIBRARY_PATH:+-x LD_LIBRARY_PATH} ${MPI_EXTRA:-} \
+      "$NCCL_TESTS/all_reduce_perf" -b 8 -e 4G -f 2 -g 1 > "$journal" 2>&1 || true
+    bus=$(awk -F: '/Avg bus bandwidth/ {gsub(/ /, "", $2); print $2}' "$journal")
     echo "  $nb nœuds, essai $e : ${bus:-échec} Go/s"
+    if [[ -z $bus ]]; then
+      echo "    sortie de mpirun ($journal) :"
+      tail -15 "$journal" | sed 's/^/    | /'
+    fi
     echo "$nb $e ${bus:-0}" >> "$TMP/nccl"
   done
 done

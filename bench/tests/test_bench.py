@@ -273,11 +273,33 @@ IFACE = "y"
 """))
         p = subprocess.run([sys.executable, "-m", "bench", "campagne", "--phases", "0"], cwd=DEPOT, stdin=subprocess.DEVNULL,
                            env={**self.env, "BENCH_CONFIG": str(cfg)}, capture_output=True, text=True, timeout=120)
-        # Pas d'accès ssh par clé : reseau.sh s'arrête sans demander de mot de passe, la pile est quand même relancée
+        # Pas d'accès ssh par clé : la vérification échoue sans demander de mot de passe, et la pile n'est pas touchée
         self.assertIn("ssh-copy-id personne@127.0.0.1", p.stdout)
-        self.assertEqual(trace.read_text().split(), ["arret", "relance"])
+        self.assertFalse(trace.exists(), "la pile ne doit pas être arrêtée si la vérification échoue")
+        phase = self.resultat("campagne")["phases"][0]
+        self.assertEqual(phase["etat"], "échec (code 2)")
+        self.assertIn("pile laissée allumée", phase["note"])
+
+    def test_11_campagne_reseau_relance_apres_echec(self):
+        # Vérification réussie (faux reseau.sh), mesure en échec : la pile est arrêtée puis relancée et attendue
+        trace = self.tmp / "pile2.txt"
+        faux = self.tmp / "faux-reseau.sh"
+        faux.write_text('#!/usr/bin/env bash\n[[ ${1:-} == --verifier ]] && exit 0\nexit 127\n')
+        cfg = self.tmp / "config-reseau2.toml"
+        cfg.write_text(Path(self.env["BENCH_CONFIG"]).read_text().replace("[profils.test.campagne]\n", f"""[profils.test.campagne]
+arret_avant_reseau = ["echo arret >> {trace}"]
+relance_apres_reseau = ["echo relance >> {trace}"]
+attente_vllm_s = 30
+script_reseau = "{faux}"
+[profils.test.campagne.reseau]
+FAUX_RESEAU = "1"
+"""))
+        p = subprocess.run([sys.executable, "-m", "bench", "campagne", "--phases", "0"], cwd=DEPOT,
+                           stdin=subprocess.DEVNULL, env={**self.env, "BENCH_CONFIG": str(cfg)},
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(trace.read_text().split(), ["arret", "relance"], p.stdout)
         self.assertIn("vLLM prêt", p.stdout)
-        self.assertEqual(self.resultat("campagne")["phases"][0]["etat"], "échec (code 2)")
+        self.assertEqual(self.resultat("campagne")["phases"][0]["etat"], "échec (code 127)")
 
 
 if __name__ == "__main__":

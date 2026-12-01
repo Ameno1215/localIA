@@ -94,14 +94,21 @@ class Campagne:
         if not reseau:
             return None, "pas de section campagne.reseau dans le profil"
         code = None
+        env = {k: str(v) for k, v in reseau.items()}
+        print("Vérification de l'accès ssh et des outils, avant de toucher à la pile :")
+        script = self.c.get("script_reseau", "bench/reseau.sh")
+        verif = self.lancer(["bash", script, "--verifier"], env=env)
+        if verif:
+            return verif, "accès ssh ou outils manquants : pile laissée allumée"
         arret = [] if self.args.duo_allume else self.c.get("arret_avant_reseau", [])
         relance = [] if self.args.duo_allume else self.c.get("relance_apres_reseau", [])
         note = "pile arrêtée pendant la mesure" if arret else "pile allumée pendant la mesure"
         try:
-            for commande in arret:
+            if arret:
                 print("Arrêt de la pile pour mesurer le réseau seul :")
+            for commande in arret:
                 self.lancer(commande, shell=True)
-            code = self.lancer(["bash", "bench/reseau.sh"], env={k: str(v) for k, v in reseau.items()})
+            code = self.lancer(["bash", script], env=env)
         finally:
             for commande in relance:
                 self.lancer(commande, shell=True)

@@ -100,7 +100,37 @@ Les seuils valent 0 (pas de seuil) quand on lance le script à la main sans les 
 
 La mesure doit se faire **pile arrêtée** : vLLM occupe 68 % de la mémoire GPU et utilise le même câble. La campagne arrête vLLM et le `ray-worker` du Spark 2, mesure, les relance (Spark 2 d'abord), puis attend que vLLM réponde avant la phase 1, soit environ 11 minutes. Elle relance même si la phase 0 échoue ou si tu fais Ctrl+C. `--duo-allume` mesure sans rien arrêter.
 
-Il faut `perftest`, `nccl-tests` et Open MPI sur les deux Spark.
+Avant de toucher à la pile, la campagne vérifie l'accès ssh et les outils de chaque Spark (`bench/reseau.sh --verifier`). S'il en manque, elle s'arrête en disant lesquels et laisse vLLM allumé. En cas d'échec d'un essai NCCL, la sortie de `mpirun` est affichée et gardée dans `bench/resultats/reseau-nccl-*.log`.
+
+**Installer les outils, sur chacun des deux Spark** (Open MPI, `ib_write_bw`, `ethtool`) :
+
+```bash
+sudo apt install perftest ethtool openmpi-bin libopenmpi-dev
+```
+
+**Puis compiler `nccl-tests`, au même chemin sur les deux Spark** (`mpirun` lance `all_reduce_perf` au même endroit sur chaque nœud) :
+
+```bash
+sudo git clone https://github.com/NVIDIA/nccl-tests.git /opt/nccl-tests && sudo chown -R "$USER": /opt/nccl-tests
+```
+
+```bash
+make -C /opt/nccl-tests -j MPI=1 MPI_HOME=/usr/lib/aarch64-linux-gnu/openmpi CUDA_HOME=/usr/local/cuda NVCC_GENCODE="-gencode=arch=compute_121,code=sm_121"
+```
+
+`sm_121` est l'architecture du GB10. Si la compilation ne trouve pas NCCL (`nccl.h`), installe `libnccl-dev` depuis le dépôt CUDA de NVIDIA, ou suis la recette NCCL de NVIDIA pour le DGX Spark, puis ajoute `NCCL_HOME=<dossier de NCCL>` à la commande `make`. Si NCCL est installé hors des chemins système, exporte `LD_LIBRARY_PATH` avant la phase 0 : le script le transmet à `mpirun`. Pour un autre chemin que `/opt/nccl-tests/build`, ajoute `NCCL_TESTS = "…"` dans `[profils.spark.campagne.reseau]`.
+
+Vérification sans rien couper :
+
+```bash
+python3 -m bench campagne --phases 0 --duo-allume
+```
+
+Ou seulement les outils :
+
+```bash
+NOEUDS="admin_spark4c7c@192.168.100.10 admin_spark19e5@192.168.100.11" IB_DEV=rocep1s0f0 IFACE=enp1s0f0np0 ./bench/reseau.sh --verifier
+```
 
 ### Phase 1 : à quoi sert chaque mode
 
