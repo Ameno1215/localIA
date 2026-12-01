@@ -30,6 +30,10 @@ ENTREES=(${NOEUDS:-spark1 spark2 spark3 spark4})
 IB_DEV=${IB_DEV:?IB_DEV requis (ex. rocep1s0f1, voir ibv_devices)}
 IFACE=${IFACE:?IFACE requis (interface RoCE, ex. enp1s0f1np1)}
 NCCL_TESTS=${NCCL_TESTS:-/opt/nccl-tests/build}
+# NCCL compilé à part (pas de libnccl2 du système) : sa bibliothèque est ajoutée à LD_LIBRARY_PATH, transmis
+# à mpirun pour tous les nœuds (même chemin partout).
+NCCL_HOME=${NCCL_HOME:-/opt/nccl/build}
+if [[ -d $NCCL_HOME/lib ]]; then export LD_LIBRARY_PATH="$NCCL_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
 ESSAIS=${ESSAIS:-3}
 IB_MIN_GBITS=${IB_MIN_GBITS:-0}
 NCCL_MIN_GO_S=${NCCL_MIN_GO_S:-0}

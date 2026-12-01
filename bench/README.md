@@ -118,7 +118,19 @@ sudo git clone https://github.com/NVIDIA/nccl-tests.git /opt/nccl-tests && sudo 
 make -C /opt/nccl-tests -j MPI=1 MPI_HOME=/usr/lib/aarch64-linux-gnu/openmpi CUDA_HOME=/usr/local/cuda NVCC_GENCODE="-gencode=arch=compute_121,code=sm_121"
 ```
 
-`sm_121` est l'architecture du GB10. Si la compilation ne trouve pas NCCL (`nccl.h`), installe `libnccl-dev` depuis le dépôt CUDA de NVIDIA, ou suis la recette NCCL de NVIDIA pour le DGX Spark, puis ajoute `NCCL_HOME=<dossier de NCCL>` à la commande `make`. Si NCCL est installé hors des chemins système, exporte `LD_LIBRARY_PATH` avant la phase 0 : le script le transmet à `mpirun`. Pour un autre chemin que `/opt/nccl-tests/build`, ajoute `NCCL_TESTS = "…"` dans `[profils.spark.campagne.reseau]`.
+`sm_121` est l'architecture du GB10. Si la compilation ne trouve pas `nccl.h`, NCCL n'est pas installé sur le système (vLLM a le sien, dans son conteneur). Deux solutions :
+- le paquet du dépôt CUDA de NVIDIA, s'il est proposé (`apt-cache policy libnccl-dev`) : `sudo apt install libnccl2 libnccl-dev` ;
+- sinon, compiler NCCL dans `/opt/nccl`, puis ajouter `NCCL_HOME=/opt/nccl/build` à la commande `make` de nccl-tests :
+
+```bash
+sudo git clone https://github.com/NVIDIA/nccl.git /opt/nccl && sudo chown -R "$USER": /opt/nccl
+```
+
+```bash
+make -C /opt/nccl -j src.build CUDA_HOME=/usr/local/cuda NVCC_GENCODE="-gencode=arch=compute_121,code=sm_121"
+```
+
+`reseau.sh` ajoute tout seul `/opt/nccl/build/lib` à `LD_LIBRARY_PATH` s'il existe, et le transmet à `mpirun` (autre dossier : `NCCL_HOME`). Pour un autre chemin que `/opt/nccl-tests/build`, ajoute `NCCL_TESTS = "…"` dans `[profils.spark.campagne.reseau]`.
 
 Vérification sans rien couper :
 
