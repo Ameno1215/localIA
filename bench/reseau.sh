@@ -20,7 +20,10 @@
 # Résultat : bench/resultats/reseau-<date>.json, lu par « python3 -m bench rapport ».
 #
 #   --verifier : vérifie seulement l'accès ssh et les outils sur chaque nœud (rien n'est mesuré).
-#   MPI_EXTRA : options ajoutées à mpirun (ex. "-x NCCL_DEBUG=INFO" pour voir NET/IB ou NET/Socket).
+#   MPI_EXTRA : options ajoutées à mpirun.
+#   DELAI_ESSAI_S : durée max d'un essai NCCL ou ib_write_bw (défaut 300 s) ; au-delà, l'essai est tué et noté
+#   en échec. Les journaux NCCL (NCCL_DEBUG=INFO) disent s'il passe en RDMA (NET/IB) ou en TCP (NET/Socket).
+#   MPI ne sert qu'à lancer les processus : il est cantonné à IFACE (pas les réseaux Docker ni celui de l'équipe).
 set -euo pipefail
 VERIFIER=0
 [[ ${1:-} == --verifier ]] && VERIFIER=1
@@ -35,13 +38,22 @@ NCCL_TESTS=${NCCL_TESTS:-/opt/nccl-tests/build}
 NCCL_HOME=${NCCL_HOME:-/opt/nccl/build}
 if [[ -d $NCCL_HOME/lib ]]; then export LD_LIBRARY_PATH="$NCCL_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
 ESSAIS=${ESSAIS:-3}
+DELAI_ESSAI_S=${DELAI_ESSAI_S:-300}
 IB_MIN_GBITS=${IB_MIN_GBITS:-0}
 NCCL_MIN_GO_S=${NCCL_MIN_GO_S:-0}
 NCCL_HCA=${NCCL_HCA:-$IB_DEV}   # cartes RDMA utilisées par NCCL (les deux moitiés du port en duo)
 SORTIE=${BENCH_RESULTATS:-bench/resultats}
 mkdir -p "$SORTIE"
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+# Fin normale, erreur ou Ctrl+C : on tue les tests restés en vie sur les nœuds (sinon ils gardent GPU et câble)
+nettoyer() {
+  for n in "${NOEUDS[@]:-}"; do
+    [[ -n $n ]] && s "$n" "pkill -f '[a]ll_reduce_perf'; pkill -f '[i]b_write_bw'" > /dev/null 2>&1 || true
+  done
+  rm -rf "$TMP"
+}
+trap nettoyer EXIT
+trap 'echo; echo "Interrompu : arrêt des tests sur les nœuds…"; exit 130' INT TERM
 
 # Comptes : « compte@hôte » dans NOEUDS. Config ssh dédiée : jamais de mot de passe (BatchMode), clé d'hôte
 # acceptée à la première connexion, puis la config de l'utilisateur. Sert aussi à mpirun.
@@ -91,7 +103,7 @@ echo "  ok : ib_write_bw, ethtool, mpirun, all_reduce_perf sur ${NOEUDS[*]}"
 (( VERIFIER )) && exit 0
 
 compteurs() {  # somme des compteurs de l'interface RoCE d'un nœud dont le nom correspond à $2
-  s "$1" "ethtool -S $IFACE" 2>/dev/null | grep -Ei "$2" | awk -F: '{s+=$2} END {print s+0}'
+  { s "$1" "ethtool -S $IFACE" 2>/dev/null || true; } | { grep -Ei "$2" || true; } | awk -F: '{s+=$2} END {print s+0}'
 }
 releve_compteurs() {  # $1 = avant | apres
   for n in "${NOEUDS[@]}"; do
@@ -112,11 +124,12 @@ echo "== Bande passante RoCE par paire (ib_write_bw)"
 for ((i = 0; i < ${#NOEUDS[@]}; i++)); do
   for ((j = i + 1; j < ${#NOEUDS[@]}; j++)); do
     a=${NOEUDS[$i]} b=${NOEUDS[$j]}
-    s "$a" "ib_write_bw -d $IB_DEV --report_gbits" > /dev/null 2>&1 &
+    timeout "$DELAI_ESSAI_S" ssh -F "$SSHCFG" "$a" "ib_write_bw -d $IB_DEV --report_gbits" > /dev/null 2>&1 &
     serveur=$!
     sleep 2
-    bw=$(s "$b" "ib_write_bw -d $IB_DEV --report_gbits $a" 2>/dev/null \
-      | awk '$1 ~ /^[0-9]+$/ && NF >= 4 {v=$4} END {print v+0}')
+    bw=$(timeout "$DELAI_ESSAI_S" ssh -F "$SSHCFG" "$b" "ib_write_bw -d $IB_DEV --report_gbits $a" 2>/dev/null \
+      | awk '$1 ~ /^[0-9]+$/ && NF >= 4 {v=$4} END {print v+0}') || true
+    s "$a" "pkill -f '[i]b_write_bw'" > /dev/null 2>&1 || true
     wait $serveur || true
     echo "  $a ↔ $b : ${bw} Gb/s"
     echo "$a $b $bw" >> "$TMP/paires"
@@ -125,18 +138,28 @@ done
 
 echo "== NCCL all_reduce_perf"
 DATE=$(date +%Y%m%d-%H%M%S)
+: > "$TMP/transports"
 : > "$TMP/nccl"
 for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tous (une fois en duo)
   hotes=$(IFS=,; echo "${NOEUDS[*]:0:$nb}")
   for ((e = 1; e <= ESSAIS; e++)); do
     journal="$SORTIE/reseau-nccl-$DATE-$nb-noeuds-essai-$e.log"
     # shellcheck disable=SC2086
-    mpirun -np "$nb" -H "$hotes" --mca plm_rsh_agent "ssh -F $SSHCFG" \
+    echo "  $nb nœuds, essai $e (au plus $DELAI_ESSAI_S s)…"
+    code=0
+    timeout --kill-after=30 "$DELAI_ESSAI_S" \
+      mpirun -np "$nb" -H "$hotes" --mca plm_rsh_agent "ssh -F $SSHCFG" \
+      --mca pml ob1 --mca btl tcp,self --mca btl_tcp_if_include "$IFACE" --mca oob_tcp_if_include "$IFACE" \
       -x NCCL_IB_HCA="$NCCL_HCA" -x NCCL_SOCKET_IFNAME="$IFACE" -x NCCL_IB_GID_INDEX="${NCCL_GID_INDEX:-3}" \
+      -x NCCL_DEBUG="${NCCL_DEBUG:-INFO}" -x NCCL_DEBUG_SUBSYS="${NCCL_DEBUG_SUBSYS:-INIT,NET}" \
       ${LD_LIBRARY_PATH:+-x LD_LIBRARY_PATH} ${MPI_EXTRA:-} \
-      "$NCCL_TESTS/all_reduce_perf" -b 8 -e 4G -f 2 -g 1 > "$journal" 2>&1 || true
+      "$NCCL_TESTS/all_reduce_perf" -b 8 -e 4G -f 2 -g 1 > "$journal" 2>&1 || code=$?
+    for n in "${NOEUDS[@]:0:$nb}"; do s "$n" "pkill -f '[a]ll_reduce_perf'" > /dev/null 2>&1 || true; done
     bus=$(awk -F: '/Avg bus bandwidth/ {gsub(/ /, "", $2); print $2}' "$journal")
-    echo "  $nb nœuds, essai $e : ${bus:-échec} Go/s"
+    transport=$(grep -oE 'NET/(IB|Socket)' "$journal" | sort | uniq -c | sort -rn | awk 'NR==1 {print $2}')
+    (( code == 124 || code == 137 )) && echo "    ⚠ délai de $DELAI_ESSAI_S s dépassé : essai tué"
+    echo "  $nb nœuds, essai $e : ${bus:-échec} Go/s, transport ${transport:-inconnu}"
+    echo "$nb $e ${transport:-inconnu}" >> "$TMP/transports"
     if [[ -z $bus ]]; then
       echo "    sortie de mpirun ($journal) :"
       tail -15 "$journal" | sed 's/^/    | /'
@@ -168,16 +191,19 @@ ecarts = {nb: (max(v) - min(v)) / max(v) if max(v) else 1.0 for nb, v in nccl.it
 delta = lambda q, n: int((tmp / f"apres-{q}{n}").read_text()) - int((tmp / f"avant-{q}{n}").read_text())
 pertes = {n: delta("", n) for n in noeuds}
 pauses = {n: delta("pause-", n) for n in noeuds}
+transports = sorted({l.split()[2] for l in (tmp / "transports").read_text().split("\n") if l}) \
+    if (tmp / "transports").exists() else []
 sondes = {n: json.loads((tmp / f"sonde-{n}.json").read_text() or "{}") for n in noeuds}
 r = {"phase": "reseau", "date": time.strftime("%Y-%m-%d %H:%M:%S"), "paires": paires, "nccl_bus_go_s": nccl,
      "ecart_max": round(max(ecarts.values()), 4) if ecarts else None, "pertes": pertes, "pauses": pauses,
-     "seuils": {"ib_min_gbits": ib_min, "nccl_min_go_s": nccl_min}, "sondes": sondes}
+     "seuils": {"ib_min_gbits": ib_min, "nccl_min_go_s": nccl_min}, "transports_nccl": transports, "sondes": sondes}
 nccl_min_mesure = min((min(v) for v in nccl.values()), default=0.0)
 r["controles"] = {
     "nccl_stable": bool(nccl) and r["ecart_max"] < 0.05,
     "nccl_debit": bool(nccl) and nccl_min_mesure > 0 and nccl_min_mesure >= nccl_min,
     "ib_debit": bool(paires) and all(p["gbits"] > 0 and p["gbits"] >= ib_min for p in paires),
     "zero_perte": not any(pertes.values()),
+    "nccl_rdma": transports == ["NET/IB"],
 }
 r["reussi"] = all(r["controles"].values())
 f = sortie / f"reseau-{time.strftime('%Y%m%d-%H%M%S')}.json"
@@ -186,4 +212,5 @@ for nom, ok in r["controles"].items():
     print(f"  {'✅' if ok else '❌'} {nom}")
 print(f"\n{'✅' if r['reussi'] else '❌'} NCCL min {nccl_min_mesure} Go/s (seuil {nccl_min}), écart max {r['ecart_max']}, "
       f"ib_write_bw {[p['gbits'] for p in paires]} Gb/s (seuil {ib_min}), pertes {pertes}, pauses {pauses}\n→ Résultats : {f}")
+sys.exit(0 if r["reussi"] else 1)
 EOF

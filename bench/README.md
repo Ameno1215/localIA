@@ -100,6 +100,8 @@ Les seuils valent 0 (pas de seuil) quand on lance le script à la main sans les 
 
 La mesure doit se faire **pile arrêtée** : vLLM occupe 68 % de la mémoire GPU et utilise le même câble. La campagne arrête vLLM et le `ray-worker` du Spark 2, mesure, les relance (Spark 2 d'abord), puis attend que vLLM réponde avant la phase 1, soit environ 11 minutes. Elle relance même si la phase 0 échoue ou si tu fais Ctrl+C. `--duo-allume` mesure sans rien arrêter.
 
+Chaque essai NCCL ou `ib_write_bw` est limité à `DELAI_ESSAI_S` (300 s par défaut) : au-delà, il est tué, noté en échec, et la phase continue. En fin de phase, même après Ctrl+C, les tests restés en vie sur les nœuds sont arrêtés. `mpirun` ne sert qu'à lancer les processus : il est cantonné à l'interface du câble, ce qui évite qu'Open MPI tente de passer par les réseaux Docker ou celui de l'équipe (bloqué par le pare-feu), cause classique de blocage. Le journal de chaque essai (`NCCL_DEBUG=INFO`) dit si NCCL passe en RDMA (`NET/IB`) ou en TCP (`NET/Socket`), ce que vérifie le contrôle **`nccl_rdma`**.
+
 Avant de toucher à la pile, la campagne vérifie l'accès ssh et les outils de chaque Spark (`bench/reseau.sh --verifier`). S'il en manque, elle s'arrête en disant lesquels et laisse vLLM allumé. En cas d'échec d'un essai NCCL, la sortie de `mpirun` est affichée et gardée dans `bench/resultats/reseau-nccl-*.log`.
 
 **Installer les outils, sur chacun des deux Spark** (Open MPI, `ib_write_bw`, `ethtool`) :
