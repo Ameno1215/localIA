@@ -155,16 +155,22 @@ for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tou
       ${LD_LIBRARY_PATH:+-x LD_LIBRARY_PATH} ${MPI_EXTRA:-} \
       "$NCCL_TESTS/all_reduce_perf" -b 8 -e 4G -f 2 -g 1 > "$journal" 2>&1 || code=$?
     for n in "${NOEUDS[@]:0:$nb}"; do s "$n" "pkill -f '[a]ll_reduce_perf'" > /dev/null 2>&1 || true; done
-    bus=$(awk -F: '/Avg bus bandwidth/ {gsub(/ /, "", $2); print $2}' "$journal")
+    # Tableau de all_reduce_perf : taille, count, type, redop, root, puis (hors place) temps µs, algbw, busbw…
+    # Le débit utile est celui des gros messages (la ligne « Avg bus bandwidth » moyenne TOUTES les tailles,
+    # dont les minuscules à ~0 Go/s) ; la latence des petits messages est ce que paie vLLM à chaque token.
+    read -r bus lat moy < <(awk '
+      /Avg bus bandwidth/ {split($0, m, ":"); gsub(/ /, "", m[2]); moy = m[2]}
+      $1 ~ /^[0-9]+$/ && NF >= 12 && $8 ~ /^[0-9.]+$/ {if (lat == "") lat = $6; bus = $8}
+      END {print (bus == "" ? "" : bus), (lat == "" ? "-" : lat), (moy == "" ? "-" : moy)}' "$journal")
     transport=$(grep -oE 'NET/(IB|Socket)' "$journal" | sort | uniq -c | sort -rn | awk 'NR==1 {print $2}')
     (( code == 124 || code == 137 )) && echo "    ⚠ délai de $DELAI_ESSAI_S s dépassé : essai tué"
-    echo "  $nb nœuds, essai $e : ${bus:-échec} Go/s, transport ${transport:-inconnu}"
+    echo "  $nb nœuds, essai $e : ${bus:-échec} Go/s (gros messages), latence ${lat} µs (8 octets), transport ${transport:-inconnu}"
     echo "$nb $e ${transport:-inconnu}" >> "$TMP/transports"
     if [[ -z $bus ]]; then
       echo "    sortie de mpirun ($journal) :"
       tail -15 "$journal" | sed 's/^/    | /'
     fi
-    echo "$nb $e ${bus:-0}" >> "$TMP/nccl"
+    echo "$nb $e ${bus:-0} ${lat} ${moy}" >> "$TMP/nccl"
   done
 done
 
@@ -182,11 +188,13 @@ tmp, sortie = Path(sys.argv[1]), Path(sys.argv[2])
 ib_min, nccl_min, noeuds = float(sys.argv[3]), float(sys.argv[4]), sys.argv[5:]
 paires = [dict(zip(("a", "b", "gbits"), l.split())) for l in (tmp / "paires").read_text().split("\n") if l]
 for p in paires: p["gbits"] = float(p["gbits"])
-nccl = {}
+nccl, latences = {}, {}
 for l in (tmp / "nccl").read_text().split("\n"):
     if l:
-        nb, _, bus = l.split()
+        nb, _, bus, lat, moy = (l.split() + ["-", "-"])[:5]
         nccl.setdefault(nb, []).append(float(bus))
+        if lat != "-":
+            latences.setdefault(nb, []).append(float(lat))
 ecarts = {nb: (max(v) - min(v)) / max(v) if max(v) else 1.0 for nb, v in nccl.items()}
 delta = lambda q, n: int((tmp / f"apres-{q}{n}").read_text()) - int((tmp / f"avant-{q}{n}").read_text())
 pertes = {n: delta("", n) for n in noeuds}
@@ -196,7 +204,8 @@ transports = sorted({l.split()[2] for l in (tmp / "transports").read_text().spli
 sondes = {n: json.loads((tmp / f"sonde-{n}.json").read_text() or "{}") for n in noeuds}
 r = {"phase": "reseau", "date": time.strftime("%Y-%m-%d %H:%M:%S"), "paires": paires, "nccl_bus_go_s": nccl,
      "ecart_max": round(max(ecarts.values()), 4) if ecarts else None, "pertes": pertes, "pauses": pauses,
-     "seuils": {"ib_min_gbits": ib_min, "nccl_min_go_s": nccl_min}, "transports_nccl": transports, "sondes": sondes}
+     "seuils": {"ib_min_gbits": ib_min, "nccl_min_go_s": nccl_min}, "transports_nccl": transports,
+     "nccl_latence_8o_us": latences, "sondes": sondes}
 nccl_min_mesure = min((min(v) for v in nccl.values()), default=0.0)
 r["controles"] = {
     "nccl_stable": bool(nccl) and r["ecart_max"] < 0.05,
@@ -210,7 +219,8 @@ f = sortie / f"reseau-{time.strftime('%Y%m%d-%H%M%S')}.json"
 f.write_text(json.dumps(r, ensure_ascii=False, indent=2))
 for nom, ok in r["controles"].items():
     print(f"  {'✅' if ok else '❌'} {nom}")
-print(f"\n{'✅' if r['reussi'] else '❌'} NCCL min {nccl_min_mesure} Go/s (seuil {nccl_min}), écart max {r['ecart_max']}, "
+lat_max = max((max(v) for v in latences.values()), default=None)
+print(f"\n{'✅' if r['reussi'] else '❌'} NCCL min {nccl_min_mesure} Go/s (gros messages, seuil {nccl_min}), latence 8 o ≤ {lat_max} µs, écart max {r['ecart_max']}, "
       f"ib_write_bw {[p['gbits'] for p in paires]} Gb/s (seuil {ib_min}), pertes {pertes}, pauses {pauses}\n→ Résultats : {f}")
 sys.exit(0 if r["reussi"] else 1)
 EOF

@@ -92,7 +92,7 @@ ssh-copy-id admin_spark19e5@192.168.100.11
 
 Ce que la phase vérifie, chaque point donnant ✅ ou ❌ :
 - **`nccl_stable`** : écart de moins de 5 % entre les 3 essais NCCL ;
-- **`nccl_debit`** : chaque essai NCCL dépasse `NCCL_MIN_GO_S`. En dessous, NCCL est sans doute retombé en TCP (`NET/Socket`), stable mais lent ;
+- **`nccl_debit`** : chaque essai NCCL dépasse `NCCL_MIN_GO_S`, mesuré sur les **gros messages** (la plus grande taille du balayage). La ligne `Avg bus bandwidth` de `all_reduce_perf` n'est pas utilisée : elle fait la moyenne de toutes les tailles, petites comprises, et sous-estime le lien d'un facteur 10. La latence des messages de 8 octets est relevée aussi : c'est ce que paie vLLM à chaque couche, pour chaque token. En dessous, NCCL est sans doute retombé en TCP (`NET/Socket`), stable mais lent ;
 - **`ib_debit`** : `ib_write_bw` dépasse `IB_MIN_GBITS`. On attend 90 à 100 Gb/s pour une moitié du port (SPARK-DUO.md, section 3.4) ;
 - **`zero_perte`** : aucun compteur `drop` ou `discard` n'augmente. Les trames `pause` (contrôle de flux RoCE, normal en charge) sont relevées à part, sans faire échouer la phase.
 

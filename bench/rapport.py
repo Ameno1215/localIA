@@ -46,8 +46,10 @@ def lignes(cfg):
     if res:
         nccl = [x for v in res.get("nccl_bus_go_s", {}).values() for x in v]
         ib = [p["gbits"] for p in res.get("paires", [])]
+        lat = [x for v in res.get("nccl_latence_8o_us", {}).values() for x in v]
         ajout("Réseau : NCCL stable et rapide, zéro perte RoCE", critere_res, "0", res.get("reussi"),
-              f"NCCL min {min(nccl, default=0)} Go/s, ib_write_bw {ib} Gb/s, écart {res.get('ecart_max')}, "
+              f"NCCL min {min(nccl, default=0)} Go/s (gros messages), latence 8 o "
+              f"{max(lat) if lat else '—'} µs, ib_write_bw {ib} Gb/s, écart {res.get('ecart_max')}, "
               f"pertes {sum(res.get('pertes', {}).values())}, pauses {sum(res.get('pauses', {}).values())}")
     else:
         ajout("Réseau : NCCL stable et rapide, zéro perte RoCE", critere_res, "0", None, "—")
