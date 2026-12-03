@@ -160,7 +160,8 @@ for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tou
     # dont les minuscules à ~0 Go/s) ; la latence des petits messages est ce que paie vLLM à chaque token.
     read -r bus lat moy < <(awk '
       /Avg bus bandwidth/ {split($0, m, ":"); gsub(/ /, "", m[2]); moy = m[2]}
-      $1 ~ /^[0-9]+$/ && NF >= 12 && $8 ~ /^[0-9.]+$/ {if (lat == "") lat = $6; bus = $8}
+      $1 ~ /^[0-9]+$/ && NF >= 12 && $3 ~ /^(float|half|bfloat16|double|u?int(8|32|64)|fp8_e4m3|fp8_e5m2)$/ \
+        && $6 ~ /^[0-9.]+$/ && $8 ~ /^[0-9.]+$/ {if (lat == "") lat = $6; bus = $8}
       END {print (bus == "" ? "" : bus), (lat == "" ? "-" : lat), (moy == "" ? "-" : moy)}' "$journal")
     transport=$(grep -oE 'NET/(IB|Socket)' "$journal" | sort | uniq -c | sort -rn | awk 'NR==1 {print $2}')
     (( code == 124 || code == 137 )) && echo "    ⚠ délai de $DELAI_ESSAI_S s dépassé : essai tué"
