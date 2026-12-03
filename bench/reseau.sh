@@ -150,13 +150,14 @@ for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tou
     # shellcheck disable=SC2086
     echo "  $nb nœuds, essai $e (au plus $DELAI_ESSAI_S s)…"
     code=0
+    echo "# MPI_EXTRA=${MPI_EXTRA:-} NCCL_HCA=$NCCL_HCA IFACE=$IFACE taille max $NCCL_TAILLE_MAX" > "$journal"
     timeout --kill-after=30 "$DELAI_ESSAI_S" \
       mpirun -np "$nb" -H "$hotes" --mca plm_rsh_agent "ssh -F $SSHCFG" \
       --mca pml ob1 --mca btl tcp,self --mca btl_tcp_if_include "$IFACE" --mca oob_tcp_if_include "$IFACE" \
       -x NCCL_IB_HCA="$NCCL_HCA" -x NCCL_SOCKET_IFNAME="$IFACE" -x NCCL_IB_GID_INDEX="${NCCL_GID_INDEX:-3}" \
-      -x NCCL_DEBUG="${NCCL_DEBUG:-INFO}" -x NCCL_DEBUG_SUBSYS="${NCCL_DEBUG_SUBSYS:-INIT,NET}" \
+      -x NCCL_DEBUG="${NCCL_DEBUG:-INFO}" -x NCCL_DEBUG_SUBSYS="${NCCL_DEBUG_SUBSYS:-INIT,NET,ENV}" \
       ${LD_LIBRARY_PATH:+-x LD_LIBRARY_PATH} ${MPI_EXTRA:-} \
-      "$NCCL_TESTS/all_reduce_perf" -b 8 -e "$NCCL_TAILLE_MAX" -f 2 -g 1 > "$journal" 2>&1 || code=$?
+      "$NCCL_TESTS/all_reduce_perf" -b 8 -e "$NCCL_TAILLE_MAX" -f 2 -g 1 >> "$journal" 2>&1 || code=$?
     for n in "${NOEUDS[@]:0:$nb}"; do s "$n" "pkill -f '[a]ll_reduce_perf'" > /dev/null 2>&1 || true; done
     # Tableau de all_reduce_perf : taille, count, type, redop, root, puis (hors place) temps µs, algbw, busbw…
     # Le débit utile est celui des gros messages (la ligne « Avg bus bandwidth » moyenne TOUTES les tailles,
