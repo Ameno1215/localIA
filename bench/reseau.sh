@@ -39,6 +39,9 @@ NCCL_HOME=${NCCL_HOME:-/opt/nccl/build}
 if [[ -d $NCCL_HOME/lib ]]; then export LD_LIBRARY_PATH="$NCCL_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
 ESSAIS=${ESSAIS:-3}
 DELAI_ESSAI_S=${DELAI_ESSAI_S:-300}
+# Plus grand message de all_reduce_perf : le débit plafonne bien avant 1 Go, et de très gros tampons peuvent
+# saturer la mémoire unifiée du GB10 (nœuds figés signalés avec 16 Go), surtout si vLLM est chargé.
+NCCL_TAILLE_MAX=${NCCL_TAILLE_MAX:-1G}
 IB_MIN_GBITS=${IB_MIN_GBITS:-0}
 NCCL_MIN_GO_S=${NCCL_MIN_GO_S:-0}
 NCCL_HCA=${NCCL_HCA:-$IB_DEV}   # cartes RDMA utilisées par NCCL (les deux moitiés du port en duo)
@@ -153,7 +156,7 @@ for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tou
       -x NCCL_IB_HCA="$NCCL_HCA" -x NCCL_SOCKET_IFNAME="$IFACE" -x NCCL_IB_GID_INDEX="${NCCL_GID_INDEX:-3}" \
       -x NCCL_DEBUG="${NCCL_DEBUG:-INFO}" -x NCCL_DEBUG_SUBSYS="${NCCL_DEBUG_SUBSYS:-INIT,NET}" \
       ${LD_LIBRARY_PATH:+-x LD_LIBRARY_PATH} ${MPI_EXTRA:-} \
-      "$NCCL_TESTS/all_reduce_perf" -b 8 -e 4G -f 2 -g 1 > "$journal" 2>&1 || code=$?
+      "$NCCL_TESTS/all_reduce_perf" -b 8 -e "$NCCL_TAILLE_MAX" -f 2 -g 1 > "$journal" 2>&1 || code=$?
     for n in "${NOEUDS[@]:0:$nb}"; do s "$n" "pkill -f '[a]ll_reduce_perf'" > /dev/null 2>&1 || true; done
     # Tableau de all_reduce_perf : taille, count, type, redop, root, puis (hors place) temps µs, algbw, busbw…
     # Le débit utile est celui des gros messages (la ligne « Avg bus bandwidth » moyenne TOUTES les tailles,
