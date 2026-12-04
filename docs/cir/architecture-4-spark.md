@@ -1,6 +1,6 @@
 # Vue d'ensemble cible : le banc d'essai à 4 DGX Spark
 
-> **Date** : 2026-12-04 · **Statut** : architecture **cible**, pas encore déployée. Aujourd'hui, deux Spark tournent en duo : voir [vue-ensemble.md](vue-ensemble.md).
+> **Date** : 2026-12-04 · **Statut** : architecture **cible**, pas encore déployée. Aujourd'hui, deux Spark tournent en duo.
 
 ## En une phrase
 
@@ -11,8 +11,8 @@ Quatre DGX Spark servent plusieurs modèles de langage, derrière une passerelle
 | Partie | Nature | Rôle dans les travaux |
 |---|---|---|
 | Configurations de modèles sur les 4 Spark (familles A à D, ci-dessous) | **Objet des essais** | Ce qu'on mesure et compare |
-| Benchmarks : publics, charge, benchmark maison sur nos données | **Méthode d'essai** | [Processus en 4 étapes](../processus/benchmark-modeles.md), [plan de tests de charge](../processus/plan-tests-charge.md), [plan d'évaluation](../../PLAN-EVALUATION.md) |
-| Routage des requêtes selon la difficulté et la charge (#17, #18) | **Piste d'étude** | À concevoir et mesurer sur ce banc |
+| Benchmarks : publics, charge, benchmark maison sur nos données | **Méthode d'essai** | Processus en 4 étapes, plan de tests de charge, plan d'évaluation |
+| Routage des requêtes selon la difficulté et la charge | **Piste d'étude** | À concevoir et mesurer sur ce banc |
 | Caddy, LiteLLM, Open WebUI, Postgres, Qdrant, Prometheus | Outillage (logiciels existants) | Faire tourner le banc et collecter les mesures |
 
 ## Machines et services (configuration de référence B)
@@ -30,7 +30,7 @@ flowchart LR
         caddy["Caddy<br/>HTTPS 443 / 8443"]
         owui["Open WebUI"]
         litellm["LiteLLM<br/>clés, quotas,<br/>routage par rôle"]
-        router["Routeur auto<br/>difficulté + charge<br/>(#17, #18, à étudier)"]
+        router["Routeur auto<br/>difficulté + charge<br/>(à étudier)"]
         pg[("Postgres")]
         mcp["MCP docs<br/>recherche dans les normes"]
         qdrant[("Qdrant")]
@@ -76,11 +76,11 @@ flowchart LR
 | Spark 1 + Spark 2 | `code-agent` | Le modèle le plus capable, coupé en deux (parallélisme tensoriel sur le câble QSFP, RoCE) : poids et cache KV moitié sur chaque Spark |
 | Spark 3 | `fast` | Un petit modèle rapide (MoE à peu de paramètres actifs) pour les requêtes simples et en repli quand le gros modèle sature |
 | Spark 4 | `vision` + RAG | Un modèle qui lit les images (transcription des tableaux et schémas des normes), plus les embeddings et le reranker de la recherche documentaire |
-| Serveur x86 | Accès et données | Tout ce qui n'est pas un modèle : la mémoire des Spark reste au modèle et au cache KV (voir [cible-serveur-annexe.md](cible-serveur-annexe.md)) |
+| Serveur x86 | Accès et données | Tout ce qui n'est pas un modèle : la mémoire des Spark reste au modèle et au cache KV |
 
 ## Les configurations comparées sur le banc
 
-Le choix final n'est pas fait : il dépend des mesures. Quatre familles de répartition sont comparées ([détail](../processus/benchmark-modeles.md#les-familles-de-configurations)).
+Le choix final n'est pas fait : il dépend des mesures. Quatre familles de répartition sont comparées (détail).
 
 ```mermaid
 flowchart TB
@@ -121,7 +121,7 @@ flowchart LR
     pub --> charge["Étape 3<br/>tests de charge<br/>objectifs de service"]
     charge --> maison["Étape 4<br/>benchmark maison<br/>sur nos données"]
     maison --> res[("Résultats<br/>+ métriques")]
-    res --> dec["Décision<br/>docs/decisions/"]
+    res --> dec["Décision écrite<br/>et datée"]
     res -.->|"écart inexpliqué"| hyp["Nouvelle hypothèse<br/>et nouvel essai"]
     hyp -.-> cfg
 ```
@@ -131,5 +131,5 @@ Le benchmark maison porte sur nos tâches réelles de développement de cartes �
 ## Questions ouvertes
 
 - Câblage des 4 Spark : deux paires en direct (B, D) ou commutateur pour la famille A.
-- Routage : règles simples dans LiteLLM, routeur dédié, ou classement par le petit modèle (#18) ; prise en compte de la charge (#17) sans perdre le cache de préfixe d'une session d'agent.
-- Le serveur applicatif x86 n'a pas encore été testé ([PR #27](https://github.com/Ameno1215/localIA/pull/27)).
+- Routage : règles simples dans LiteLLM, routeur dédié, ou classement par le petit modèle ; prise en compte de la charge sans perdre le cache de préfixe d'une session d'agent.
+- Le serveur applicatif x86 n'a pas encore été testé.
