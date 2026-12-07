@@ -11,6 +11,7 @@ import json
 import os
 import random
 import re
+import socket
 import threading
 import time
 import tomllib
@@ -36,7 +37,10 @@ def charger_config(profil: str | None = None) -> dict:
     chemin = Path(os.environ.get("BENCH_CONFIG") or RACINE / "config.toml")
     with open(chemin, "rb") as f:
         brut = tomllib.load(f)
-    nom = profil or os.environ.get("BENCH_PROFIL") or brut.get("profil_defaut", "pc-test")
+    # Ordre : --profil, BENCH_PROFIL, le profil de cette machine (profils_par_hote), puis profil_defaut
+    nom = (profil or os.environ.get("BENCH_PROFIL")
+           or brut.get("profils_par_hote", {}).get(socket.gethostname())
+           or brut.get("profil_defaut", "pc-test"))
     if nom not in brut.get("profils", {}):
         raise SystemExit(f"Profil inconnu : {nom} (profils : {', '.join(brut.get('profils', {}))})")
     p = dict(brut["profils"][nom])
@@ -462,11 +466,18 @@ def sauver(phase: str, cfg: dict, donnees: dict) -> Path:
     return chemin
 
 
-def dernier(phase: str) -> dict | None:
-    fichiers = sorted(dossier_resultats().glob(f"{phase}-*.json"), key=lambda p: p.stat().st_mtime)
-    if not fichiers:
-        return None
-    return json.loads(fichiers[-1].read_text())
+def dernier(phase: str, profil: str | None = None) -> dict | None:
+    """Le résultat le plus récent de la phase ; avec `profil`, seulement ceux de ce profil
+    (les fichiers sans profil, comme ceux de reseau.sh, comptent pour tous)."""
+    fichiers = sorted(dossier_resultats().glob(f"{phase}-*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for f in fichiers:
+        try:
+            d = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        if profil is None or d.get("profil") in (None, profil):
+            return d
+    return None
 
 
 def afficher_palier(etiquette: str, r: dict):

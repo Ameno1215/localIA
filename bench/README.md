@@ -10,7 +10,7 @@ python3 -m bench --help
 
 ## Avant de commencer
 
-1. **Choisis le profil** dans [config.toml](config.toml). `pc-test` est le profil par défaut. Pour le duo, exporte `BENCH_PROFIL=spark` (ou passe `--profil spark`) et lance les phases 1 à 6 **sur le Spark 1, depuis le dossier duo** (`/home/admin_spark4c7c/data/ws/ia-locale-duo`) :
+1. **Choisis le profil** dans [config.toml](config.toml). `pc-test` est le profil par défaut, sauf sur les machines listées dans `[profils_par_hote]` : le Spark 1 (`spark-4c7c`) prend d'office le profil `spark`. `--profil` ou `BENCH_PROFIL` passent toujours avant. Le rapport go / no-go ne lit que les résultats du profil demandé. Pour le duo, exporte `BENCH_PROFIL=spark` (ou passe `--profil spark`) si tu lances ailleurs que sur le Spark 1 et lance les phases 1 à 6 **sur le Spark 1, depuis le dossier duo** (`/home/admin_spark4c7c/data/ws/ia-locale-duo`) :
    - LiteLLM n'y écoute que sur `127.0.0.1:4000` ;
    - vLLM n'est ouvert qu'au câble et à Docker, et exige `VLLM_API_KEY`, que la suite lit dans `.env` (`cle_env` du rôle) ;
    - le duo sert un seul modèle, `qwen-local` : seul le rôle `code-agent` existe, et le rapport n'a pas de ligne « Genou de fast ».

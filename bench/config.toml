@@ -7,6 +7,11 @@
 
 profil_defaut = "pc-test"
 
+# Profil pris d'office sur ces machines (nom d'hôte → profil), quand ni --profil ni BENCH_PROFIL ne sont donnés :
+# évite de lancer par erreur le profil pc-test sur le Spark (mauvais seuils, mauvaises pannes jouées).
+[profils_par_hote]
+spark-4c7c = "spark"
+
 # Objectifs de service (SLO) et critères go / no-go du benchmark, communs à tous les profils.
 # Un profil peut en redéfinir une partie dans sa propre section [profils.<nom>.slo].
 [slo]

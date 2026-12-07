@@ -44,6 +44,31 @@ class TestUnitaires(unittest.TestCase):
         with self.assertRaises(SystemExit):
             commun.cle_directe({"cle_env": "BENCH_TEST_CLE_ABSENTE"}, "maitre")
 
+    def test_profil_par_hote_et_dernier_par_profil(self):
+        import socket
+        with tempfile.TemporaryDirectory() as d:
+            conf = Path(d) / "config.toml"
+            conf.write_text(f'profil_defaut = "a"\n[profils_par_hote]\n"{socket.gethostname()}" = "b"\n'
+                            '[profils.a]\n[profils.b]\n')
+            ancien = {k: os.environ.pop(k, None) for k in ("BENCH_CONFIG", "BENCH_PROFIL", "BENCH_RESULTATS")}
+            os.environ["BENCH_CONFIG"], os.environ["BENCH_RESULTATS"] = str(conf), d
+            try:
+                self.assertEqual(commun.charger_config()["nom_profil"], "b")          # machine connue
+                self.assertEqual(commun.charger_config("a")["nom_profil"], "a")       # --profil gagne
+                for i, (profil, val) in enumerate((("b", 1), ("a", 2))):
+                    f = Path(d) / f"pannes-2026120{i}.json"
+                    f.write_text(json.dumps({"profil": profil, "v": val}))
+                    os.utime(f, (time.time() + i, time.time() + i))
+                self.assertEqual(commun.dernier("pannes")["v"], 2)
+                self.assertEqual(commun.dernier("pannes", "b")["v"], 1)              # pas celui de l'autre profil
+                (Path(d) / "reseau-x.json").write_text(json.dumps({"v": 3}))         # sans profil : vaut pour tous
+                self.assertEqual(commun.dernier("reseau", "b")["v"], 3)
+            finally:
+                for k, v in ancien.items():
+                    os.environ.pop(k, None)
+                    if v is not None:
+                        os.environ[k] = v
+
     def test_generateur_longueur(self):
         g = commun.Generateur(graine=1, tokens_par_mot=2.0)
         self.assertEqual(len(g.texte(1000).split()), 500)

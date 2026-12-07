@@ -32,9 +32,10 @@ def _palier_cible(charge):
 
 def lignes(cfg):
     slo = cfg["slo"]
-    res, cap, charge = dernier("reseau"), dernier("capacite"), dernier("charge")
-    rag, endu, therm = dernier("rag"), dernier("endurance"), dernier("thermique")
-    pannes, lim, qual = dernier("pannes"), dernier("limites"), dernier("qualite")
+    d = lambda phase: dernier(phase, cfg["nom_profil"])  # noqa: E731 — jamais les résultats d'un autre profil
+    res, cap, charge = d("reseau"), d("capacite"), d("charge")
+    rag, endu, therm = d("rag"), d("endurance"), d("thermique")
+    pannes, lim, qual = d("pannes"), d("limites"), d("qualite")
     pc = _palier_cible(charge)
     L = []
 
