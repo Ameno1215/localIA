@@ -193,7 +193,8 @@ def lancer(args):
                 afficher_palier(f"{n} devs", res)
                 for nom, r in res["par_role"].items():
                     afficher_palier(f"  └ {nom}", r)
-                print(f"  TTFT chaud p95={res['ttft_chaud_p95_s']}s  surcoût LiteLLM p95={res['surcout_p95_ms']}ms  "
+                chaud = res['ttft_chaud_p95_s']
+                print(f"  TTFT chaud p95={'—' if chaud is None else f'{chaud}s'}  surcoût LiteLLM p95={res['surcout_p95_ms']}ms  "
                       f"préemptions={metriques['preemptions']}  KV max={metriques['kv_max']}  "
                       f"embeddings p95={res['rag']['embeddings_p95_ms']}ms")
     finally:
@@ -249,5 +250,6 @@ def _endurance(cfg, equipe, devs, duree, fenetre):
                 derives.append(tt / ref_ttft - 1)
         derive = round(max(derives), 3) if derives else None
     total = resumer(equipe.mesures, duree)
-    print(f"\nDérive max de latence p95 après la première heure : {derive if derive is None else f'{derive:+.1%}'}")
+    print("\nDérive max de latence p95 après la première heure : "
+          + ("non calculée (essai de moins d'une heure)" if derive is None else f"{derive:+.1%}"))
     return {"devs": devs, "fenetres": fenetres, "derive_max": derive, "global": total}

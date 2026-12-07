@@ -165,7 +165,7 @@ class Campagne:
             fichiers.append(f)
             print(f"  sonde {noeud} ({hote or 'locale'}) → {f}")
         try:
-            args = ["--endurance", str(heures), *self.options_phase("endurance")]
+            args = ["--endurance", str(heures), "--creer-cles", *self.options_phase("endurance")]
             devs = 2 if self.args.rapide else self.c.get("endurance_devs")
             if devs:
                 args += ["--devs", str(devs)]

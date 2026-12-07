@@ -90,11 +90,14 @@ def lignes(cfg):
     # Phase 3
     lat = (rag or {}).get("latences")
     if lat and lat.get("rerank"):
-        rr = max(x["p95_ms"] or 0 for x in lat["rerank"])
+        pire = max(lat["rerank"], key=lambda x: x["p95_ms"] or 0)
+        rr = pire["p95_ms"] or 0
         vs = max((x["p95_ms"] or 0 for x in lat.get("recherche", [])), default=None)
         ok = rr < slo["rerank_p95_ms"] and (vs is None or vs < slo["recherche_p95_ms"])
+        detail = "  ".join(f"{x.get('concurrence', '?')}→{x['p95_ms']}" for x in lat["rerank"])
         ajout("Rerank p95 (50 candidats) / recherche vectorielle p95",
-              f"< {slo['rerank_p95_ms']:.0f} ms / < {slo['recherche_p95_ms']:.0f} ms", "3", ok, f"{rr} ms / {vs} ms")
+              f"< {slo['rerank_p95_ms']:.0f} ms / < {slo['recherche_p95_ms']:.0f} ms", "3", ok,
+              f"{rr} ms (à {pire.get('concurrence', '?')} en parallèle ; rerank par concurrence : {detail} ms) / {vs} ms")
     else:
         ajout("Rerank p95 (50 candidats) / recherche vectorielle p95",
               f"< {slo['rerank_p95_ms']:.0f} ms / < {slo['recherche_p95_ms']:.0f} ms", "3", None, "—")
