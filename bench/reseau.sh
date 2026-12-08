@@ -21,6 +21,7 @@
 #
 #   --verifier : vérifie seulement l'accès ssh et les outils sur chaque nœud (rien n'est mesuré).
 #   MPI_EXTRA : options ajoutées à mpirun.
+#   NCCL_TEST : binaire de nccl-tests joué (défaut all_reduce_perf ; all_gather_perf pour comparer aux mesures publiées).
 #   DELAI_ESSAI_S : durée max d'un essai NCCL ou ib_write_bw (défaut 300 s) ; au-delà, l'essai est tué et noté
 #   en échec. Les journaux NCCL (NCCL_DEBUG=INFO) disent s'il passe en RDMA (NET/IB) ou en TCP (NET/Socket).
 #   MPI ne sert qu'à lancer les processus : il est cantonné à IFACE (pas les réseaux Docker ni celui de l'équipe).
@@ -33,6 +34,8 @@ ENTREES=(${NOEUDS:-spark1 spark2 spark3 spark4})
 IB_DEV=${IB_DEV:?IB_DEV requis (ex. rocep1s0f1, voir ibv_devices)}
 IFACE=${IFACE:?IFACE requis (interface RoCE, ex. enp1s0f1np1)}
 NCCL_TESTS=${NCCL_TESTS:-/opt/nccl-tests/build}
+# Test NCCL joué : all_reduce_perf (ce que fait vLLM en TP2) ; all_gather_perf pour comparer aux mesures publiées
+NCCL_TEST=${NCCL_TEST:-all_reduce_perf}
 # NCCL compilé à part (pas de libnccl2 du système) : sa bibliothèque est ajoutée à LD_LIBRARY_PATH, transmis
 # à mpirun pour tous les nœuds (même chemin partout).
 NCCL_HOME=${NCCL_HOME:-/opt/nccl/build}
@@ -51,7 +54,7 @@ TMP=$(mktemp -d)
 # Fin normale, erreur ou Ctrl+C : on tue les tests restés en vie sur les nœuds (sinon ils gardent GPU et câble)
 nettoyer() {
   for n in "${NOEUDS[@]:-}"; do
-    [[ -n $n ]] && s "$n" "pkill -f '[a]ll_reduce_perf'; pkill -f '[i]b_write_bw'" > /dev/null 2>&1 || true
+    [[ -n $n ]] && s "$n" "pkill -f '[a]ll_[a-z]*_perf'; pkill -f '[i]b_write_bw'" > /dev/null 2>&1 || true
   done
   rm -rf "$TMP"
 }
@@ -91,7 +94,7 @@ for n in "${NOEUDS[@]}"; do
   for outil in ib_write_bw ethtool mpirun; do
     s "$n" "command -v $outil" > /dev/null 2>&1 || manque+=("$outil sur $n")
   done
-  s "$n" "test -x $NCCL_TESTS/all_reduce_perf" 2>/dev/null || manque+=("$NCCL_TESTS/all_reduce_perf sur $n")
+  s "$n" "test -x $NCCL_TESTS/$NCCL_TEST" 2>/dev/null || manque+=("$NCCL_TESTS/$NCCL_TEST sur $n")
 done
 if (( ${#manque[@]} )); then
   echo "  Manquant :"
@@ -102,7 +105,7 @@ if (( ${#manque[@]} )); then
   echo "  Détail : bench/README.md, phase 0."
   exit 3
 fi
-echo "  ok : ib_write_bw, ethtool, mpirun, all_reduce_perf sur ${NOEUDS[*]}"
+echo "  ok : ib_write_bw, ethtool, mpirun, $NCCL_TEST sur ${NOEUDS[*]}"
 (( VERIFIER )) && exit 0
 
 compteurs() {  # somme des compteurs de l'interface RoCE d'un nœud dont le nom correspond à $2
@@ -139,7 +142,7 @@ for ((i = 0; i < ${#NOEUDS[@]}; i++)); do
   done
 done
 
-echo "== NCCL all_reduce_perf"
+echo "== NCCL $NCCL_TEST"
 DATE=$(date +%Y%m%d-%H%M%S)
 : > "$TMP/transports"
 : > "$TMP/nccl"
@@ -150,15 +153,15 @@ for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tou
     # shellcheck disable=SC2086
     echo "  $nb nœuds, essai $e (au plus $DELAI_ESSAI_S s)…"
     code=0
-    echo "# MPI_EXTRA=${MPI_EXTRA:-} NCCL_HCA=$NCCL_HCA IFACE=$IFACE taille max $NCCL_TAILLE_MAX" > "$journal"
+    echo "# NCCL_TEST=$NCCL_TEST MPI_EXTRA=${MPI_EXTRA:-} NCCL_HCA=$NCCL_HCA IFACE=$IFACE taille max $NCCL_TAILLE_MAX" > "$journal"
     timeout --kill-after=30 "$DELAI_ESSAI_S" \
       mpirun -np "$nb" -H "$hotes" --mca plm_rsh_agent "ssh -F $SSHCFG" \
       --mca pml ob1 --mca btl tcp,self --mca btl_tcp_if_include "$IFACE" --mca oob_tcp_if_include "$IFACE" \
       -x NCCL_IB_HCA="$NCCL_HCA" -x NCCL_SOCKET_IFNAME="$IFACE" -x NCCL_IB_GID_INDEX="${NCCL_GID_INDEX:-3}" \
       -x NCCL_DEBUG="${NCCL_DEBUG:-INFO}" -x NCCL_DEBUG_SUBSYS="${NCCL_DEBUG_SUBSYS:-INIT,NET,ENV}" \
       ${LD_LIBRARY_PATH:+-x LD_LIBRARY_PATH} ${MPI_EXTRA:-} \
-      "$NCCL_TESTS/all_reduce_perf" -b 8 -e "$NCCL_TAILLE_MAX" -f 2 -g 1 >> "$journal" 2>&1 || code=$?
-    for n in "${NOEUDS[@]:0:$nb}"; do s "$n" "pkill -f '[a]ll_reduce_perf'" > /dev/null 2>&1 || true; done
+      "$NCCL_TESTS/$NCCL_TEST" -b 8 -e "$NCCL_TAILLE_MAX" -f 2 -g 1 >> "$journal" 2>&1 || code=$?
+    for n in "${NOEUDS[@]:0:$nb}"; do s "$n" "pkill -f '[a]ll_[a-z]*_perf'" > /dev/null 2>&1 || true; done
     # Tableau de all_reduce_perf : taille, count, type, redop, root, puis (hors place) temps µs, algbw, busbw…
     # Le débit utile est celui des gros messages (la ligne « Avg bus bandwidth » moyenne TOUTES les tailles,
     # dont les minuscules à ~0 Go/s) ; la latence des petits messages est ce que paie vLLM à chaque token.
