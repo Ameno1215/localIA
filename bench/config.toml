@@ -256,7 +256,7 @@ spark2 = "admin_spark19e5@192.168.100.11"
 [[profils.spark.pannes]]
 nom = "vllm-redemarrage"
 role = "code-agent"
-consigne = "Redémarrage de vLLM sur le Spark 1 (la tête attend le Spark 2 puis recharge le modèle, 2 à 4 min)."
+consigne = "Redémarrage de vLLM sur le Spark 1 (la tête attend le Spark 2 puis recharge le modèle, ≈ 8 min)."
 commande = "docker compose restart vllm"
 
 [[profils.spark.pannes]]

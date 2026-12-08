@@ -273,12 +273,24 @@ def _arrondi(x, n=3):
     return None if x is None else round(x, n)
 
 
+def _cause(m: Mesure) -> str:
+    """Clé d'erreur : le statut HTTP ; pour une réponse 200 interrompue, ce qui l'a coupée."""
+    if m.statut != 200:
+        return str(m.statut)
+    e = (m.erreur or "").lower()
+    if "timed out" in e or "timeout" in e:
+        return "200 délai dépassé"
+    if "sans aucun token" in e:
+        return "200 vide"
+    return "200 flux coupé"
+
+
 def resumer(mesures: list[Mesure], duree_s: float | None = None) -> dict:
     """Agrège des mesures : centiles de TTFT, TPOT, ITL, erreurs par statut, débit."""
     ok = [m for m in mesures if m.ok]
     tpot_p95 = centile([m.tpot for m in ok], 95)
     tpot_p50 = centile([m.tpot for m in ok], 50)
-    erreurs = Counter(str(m.statut) for m in mesures if not m.ok)
+    erreurs = Counter(_cause(m) for m in mesures if not m.ok)
     exemples = list(dict.fromkeys(m.erreur[:160] for m in mesures if m.erreur))[:3]
     sortie = sum(m.tokens_sortie for m in ok)
     return {
