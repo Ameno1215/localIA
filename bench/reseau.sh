@@ -166,7 +166,8 @@ for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tou
       /Avg bus bandwidth/ {split($0, m, ":"); gsub(/ /, "", m[2]); moy = m[2]}
       $1 ~ /^[0-9]+$/ && NF >= 12 && $3 ~ /^(float|half|bfloat16|double|u?int(8|32|64)|fp8_e4m3|fp8_e5m2)$/ \
         && $6 ~ /^[0-9.]+$/ && $8 ~ /^[0-9.]+$/ {if (lat == "") lat = $6; bus = $8}
-      END {print (bus == "" ? "" : bus), (lat == "" ? "-" : lat), (moy == "" ? "-" : moy)}' "$journal")
+      END {print (bus == "" ? "-" : bus), (lat == "" ? "-" : lat), (moy == "" ? "-" : moy)}' "$journal")
+    [[ $bus == - ]] && bus=""   # aucune ligne du tableau lisible (essai tué, ou journal NCCL mêlé au tableau)
     transport=$(grep -oE 'NET/(IB|Socket)' "$journal" | sort | uniq -c | sort -rn | awk 'NR==1 {print $2}')
     (( code == 124 || code == 137 )) && echo "    ⚠ délai de $DELAI_ESSAI_S s dépassé : essai tué"
     echo "  $nb nœuds, essai $e : ${bus:-échec} Go/s (gros messages), latence ${lat} µs (8 octets), transport ${transport:-inconnu}"
@@ -174,6 +175,8 @@ for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tou
     if [[ -z $bus ]]; then
       echo "    sortie de mpirun ($journal) :"
       tail -15 "$journal" | sed 's/^/    | /'
+      [[ ${NCCL_DEBUG_SUBSYS:-} =~ (GRAPH|TUNING|COLL|ALL) ]] && \
+        echo "    (NCCL_DEBUG_SUBSYS=$NCCL_DEBUG_SUBSYS écrit au milieu du tableau : garder ces sous-systèmes pour un essai de diagnostic, pas pour la mesure)"
     fi
     echo "$nb $e ${bus:-0} ${lat} ${moy}" >> "$TMP/nccl"
   done
@@ -196,9 +199,9 @@ for p in paires: p["gbits"] = float(p["gbits"])
 nccl, latences = {}, {}
 for l in (tmp / "nccl").read_text().split("\n"):
     if l:
-        nb, _, bus, lat, moy = (l.split() + ["-", "-"])[:5]
-        nccl.setdefault(nb, []).append(float(bus))
-        if lat != "-":
+        nb, _, bus, lat, moy = (l.split() + ["-", "-", "-"])[:5]
+        nccl.setdefault(nb, []).append(float(bus) if bus not in ("", "-") else 0.0)
+        if lat not in ("", "-"):
             latences.setdefault(nb, []).append(float(lat))
 ecarts = {nb: (max(v) - min(v)) / max(v) if max(v) else 1.0 for nb, v in nccl.items()}
 delta = lambda q, n: int((tmp / f"apres-{q}{n}").read_text()) - int((tmp / f"avant-{q}{n}").read_text())
