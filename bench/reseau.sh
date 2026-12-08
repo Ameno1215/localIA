@@ -21,6 +21,7 @@
 #
 #   --verifier : vérifie seulement l'accès ssh et les outils sur chaque nœud (rien n'est mesuré).
 #   MPI_EXTRA : options ajoutées à mpirun.
+#   NCCL_LANCEUR : commande placée devant le test sur chaque nœud (ex. « taskset -c 10-19 » pour le fixer sur des cœurs).
 #   NCCL_TEST : binaire de nccl-tests joué (défaut all_reduce_perf ; all_gather_perf pour comparer aux mesures publiées).
 #   DELAI_ESSAI_S : durée max d'un essai NCCL ou ib_write_bw (défaut 300 s) ; au-delà, l'essai est tué et noté
 #   en échec. Les journaux NCCL (NCCL_DEBUG=INFO) disent s'il passe en RDMA (NET/IB) ou en TCP (NET/Socket).
@@ -153,14 +154,14 @@ for nb in $(printf '%s\n' 2 ${#NOEUDS[@]} | sort -un); do   # 2 nœuds, puis tou
     # shellcheck disable=SC2086
     echo "  $nb nœuds, essai $e (au plus $DELAI_ESSAI_S s)…"
     code=0
-    echo "# NCCL_TEST=$NCCL_TEST MPI_EXTRA=${MPI_EXTRA:-} NCCL_HCA=$NCCL_HCA IFACE=$IFACE taille max $NCCL_TAILLE_MAX" > "$journal"
+    echo "# NCCL_TEST=$NCCL_TEST NCCL_LANCEUR=${NCCL_LANCEUR:-} MPI_EXTRA=${MPI_EXTRA:-} NCCL_HCA=$NCCL_HCA IFACE=$IFACE taille max $NCCL_TAILLE_MAX" > "$journal"
     timeout --kill-after=30 "$DELAI_ESSAI_S" \
       mpirun -np "$nb" -H "$hotes" --mca plm_rsh_agent "ssh -F $SSHCFG" \
       --mca pml ob1 --mca btl tcp,self --mca btl_tcp_if_include "$IFACE" --mca oob_tcp_if_include "$IFACE" \
       -x NCCL_IB_HCA="$NCCL_HCA" -x NCCL_SOCKET_IFNAME="$IFACE" -x NCCL_IB_GID_INDEX="${NCCL_GID_INDEX:-3}" \
       -x NCCL_DEBUG="${NCCL_DEBUG:-INFO}" -x NCCL_DEBUG_SUBSYS="${NCCL_DEBUG_SUBSYS:-INIT,NET,ENV}" \
       ${LD_LIBRARY_PATH:+-x LD_LIBRARY_PATH} ${MPI_EXTRA:-} \
-      "$NCCL_TESTS/$NCCL_TEST" -b 8 -e "$NCCL_TAILLE_MAX" -f 2 -g 1 >> "$journal" 2>&1 || code=$?
+      ${NCCL_LANCEUR:-} "$NCCL_TESTS/$NCCL_TEST" -b 8 -e "$NCCL_TAILLE_MAX" -f 2 -g 1 >> "$journal" 2>&1 || code=$?
     for n in "${NOEUDS[@]:0:$nb}"; do s "$n" "pkill -f '[a]ll_[a-z]*_perf'" > /dev/null 2>&1 || true; done
     # Tableau de all_reduce_perf : taille, count, type, redop, root, puis (hors place) temps µs, algbw, busbw…
     # Le débit utile est celui des gros messages (la ligne « Avg bus bandwidth » moyenne TOUTES les tailles,
