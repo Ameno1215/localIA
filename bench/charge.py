@@ -6,7 +6,8 @@ Le prompt système est le même pour tous (comme celui d'OpenCode) et l'historiq
 s'allonger : le cache de préfixe de vLLM joue comme en vrai. Une part des étapes appelle aussi
 les embeddings (outil RAG). Le mélange code-agent / fast / vision vient de la config.
 
-Les paliers ajoutent des développeurs (ex. 10 → 20 → 30 → 45) ; chacun a sa clé LiteLLM :
+Les paliers ajoutent des développeurs (ex. 10 → 20 → 30 → 45) ; chaque requête compte dans le palier où elle
+se termine, et le nombre de requêtes encore en cours à la fin du palier est relevé. Chacun a sa clé LiteLLM :
   --cles fichier      une clé par ligne ;
   --creer-cles        crée des clés bench-vdev-NN avec la clé maître (supprimées à la fin) ;
   sinon               tout le monde utilise la clé maître (l'équité par clé n'est alors pas testée).
@@ -68,6 +69,7 @@ class Equipe:
         self.cles = cles
         self.echelle = echelle_reflexion
         self.mesures, self.rag = [], []
+        self.en_vol = 0                  # requêtes envoyées, pas encore terminées
         self.verrou = threading.Lock()
         self.stop = threading.Event()
         self.palier = 0
@@ -102,7 +104,13 @@ class Equipe:
                     return
                 msgs = [{"role": "system", "content": self.systeme},
                         {"role": "user", "content": historique + "\n\nPropose la prochaine modification."}]
-                m = chat(passerelle, cle, modele, msgs, max_tokens=c.get("max_tokens", 300), timeout=900)
+                with self.verrou:
+                    self.en_vol += 1
+                try:
+                    m = chat(passerelle, cle, modele, msgs, max_tokens=c.get("max_tokens", 300), timeout=900)
+                finally:
+                    with self.verrou:
+                        self.en_vol -= 1
                 m.info = {"role": nom_role, "etape": k, "palier": self.palier, "dev": i}
                 with self.verrou:
                     self.mesures.append(m)
@@ -181,16 +189,21 @@ def lancer(args):
                 while time.monotonic() - t0 < duree:
                     time.sleep(min(30, duree - (time.monotonic() - t0)))
                     with equipe.verrou:
-                        en_cours = [m for m in equipe.mesures if m.debut >= debut]
-                    print(f"  … {time.monotonic() - t0:4.0f}s : {len(en_cours)} requêtes terminées", flush=True)
+                        finies, en_vol = len(finies_dans(equipe.mesures, debut, time.time() + 1)), equipe.en_vol
+                    print(f"  … {time.monotonic() - t0:4.0f}s : {finies} requêtes terminées, {en_vol} en cours", flush=True)
                 metriques = surv.arreter()
+                fin = time.time()
                 with equipe.verrou:
-                    mesures = [m for m in equipe.mesures if m.debut >= debut]
-                    rag = [x for x in equipe.rag if x["debut"] >= debut]
+                    mesures = finies_dans(equipe.mesures, debut, fin)
+                    rag = [x for x in equipe.rag if debut <= x["debut"] < fin]
+                    en_vol = equipe.en_vol
                 res = _bilan(mesures, rag, time.monotonic() - t0, metriques)
                 res["devs"] = n
+                res["en_cours_fin"] = en_vol
                 resultats.append(res)
                 afficher_palier(f"{n} devs", res)
+                if en_vol:
+                    print(f"  ⚠ {en_vol} requêtes encore en cours à la fin du palier : comptées dans le palier où elles se terminent")
                 for nom, r in res["par_role"].items():
                     afficher_palier(f"  └ {nom}", r)
                 chaud = res['ttft_chaud_p95_s']
@@ -230,10 +243,12 @@ def _endurance(cfg, equipe, devs, duree, fenetre):
         with equipe.verrou:
             mesures = finies_dans(equipe.mesures, debut, fin)
             rag = [x for x in equipe.rag if debut <= x["debut"] < fin]
+            en_vol = equipe.en_vol
         r = _bilan(mesures, rag, fin - debut, metriques)
+        r["en_cours_fin"] = en_vol
         r["debut_min"] = round((debut - t_debut) / 60, 1)
         fenetres.append(r)
-        afficher_palier(f"t+{r['debut_min']:.0f} min", r)
+        afficher_palier(f"t+{r['debut_min']:.0f} min ({en_vol} en cours)", r)
 
     def p95(r):
         return r["tpot_p95_ms"], r["ttft_chaud_p95_s"]

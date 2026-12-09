@@ -227,11 +227,13 @@ commande_agent = ["sh", "{agent}"]
         self.assertEqual(p["surcout_p95_ms"], 4.2)
         self.assertGreater(p["rag"]["appels"], 0)
         self.assertEqual(r["cles_distinctes"], 3)
+        self.assertTrue(all("en_cours_fin" in x for x in r["paliers"]))
 
     def test_3_endurance(self):
         self.bench("charge", "--endurance", "0.003", "--devs", "2", "--fenetre", "3")
         r = self.resultat("endurance")
         self.assertGreaterEqual(len(r["endurance"]["fenetres"]), 3)
+        self.assertIn("en_cours_fin", r["endurance"]["fenetres"][0])
 
     def test_4_rag(self):
         self.bench("rag")
