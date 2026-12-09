@@ -12,7 +12,7 @@ Les paliers ajoutent des développeurs (ex. 10 → 20 → 30 → 45) ; chacun a 
   sinon               tout le monde utilise la clé maître (l'équité par clé n'est alors pas testée).
 
 Endurance (phase 4) : --endurance 8 --devs 20 tient un seul palier 8 heures et découpe les
-résultats en fenêtres de 10 minutes pour mesurer la dérive de latence par rapport à la première heure.
+résultats en fenêtres de 10 minutes (chaque requête comptée dans celle où elle se termine) pour mesurer la dérive de latence par rapport à la première heure.
 Lancer en parallèle bench/sonde_noeud.py sur chaque nœud (voir README) pour la thermique.
 """
 import random
@@ -208,6 +208,12 @@ def lancer(args):
                         "paliers" if not args.endurance else "endurance": resultats})
 
 
+def finies_dans(mesures, debut, fin):
+    """Requêtes terminées dans [debut, fin[ : une requête plus longue que la fenêtre (file d'attente,
+    délai dépassé) compte dans la fenêtre où elle se termine au lieu de n'être comptée nulle part."""
+    return [m for m in mesures if debut <= m.debut + m.duree < fin]
+
+
 def _endurance(cfg, equipe, devs, duree, fenetre):
     print(f"\n=== Endurance : {devs} développeurs virtuels pendant {duree / 3600:.1f} h, fenêtres de {fenetre:.0f} s ===")
     equipe.palier = devs
@@ -222,7 +228,7 @@ def _endurance(cfg, equipe, devs, duree, fenetre):
         metriques = surv.arreter()
         fin = time.time()
         with equipe.verrou:
-            mesures = [m for m in equipe.mesures if debut <= m.debut < fin]
+            mesures = finies_dans(equipe.mesures, debut, fin)
             rag = [x for x in equipe.rag if debut <= x["debut"] < fin]
         r = _bilan(mesures, rag, fin - debut, metriques)
         r["debut_min"] = round((debut - t_debut) / 60, 1)

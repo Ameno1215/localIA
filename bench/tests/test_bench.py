@@ -69,6 +69,13 @@ class TestUnitaires(unittest.TestCase):
                     if v is not None:
                         os.environ[k] = v
 
+    def test_fenetre_endurance_par_heure_de_fin(self):
+        from bench.charge import finies_dans
+        courte = commun.Mesure(modele="m", debut=100.0, duree=5.0)
+        longue = commun.Mesure(modele="m", debut=100.0, duree=900.0)   # commence en fenêtre 1, finit en 2
+        self.assertEqual(finies_dans([courte, longue], 100, 700), [courte])
+        self.assertEqual(finies_dans([courte, longue], 700, 1300), [longue])
+
     def test_generateur_longueur(self):
         g = commun.Generateur(graine=1, tokens_par_mot=2.0)
         self.assertEqual(len(g.texte(1000).split()), 500)
