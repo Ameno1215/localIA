@@ -235,8 +235,8 @@ arret_avant_reseau = [
   "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose stop ray-worker'",
 ]
 relance_apres_reseau = [
-  "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose start ray-worker'",
-  "docker compose start vllm",
+  "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose up -d ray-worker'",
+  "docker compose up -d vllm",
 ]
 attente_vllm_s = 1800
 
