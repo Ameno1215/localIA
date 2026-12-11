@@ -1,0 +1,33 @@
+// Questions du rappel@5 (phase 3). Une ligne par question : {"question", "source" (bout du nom de fichier), "page" (entier,
+// numéro de page du PDF), "reponse" (pour relecture, non utilisée par le bench)}. Les lignes qui commencent par // sont ignorées.
+// Source : GlobalPlatform Card Specification v2.3.1, Public Release (mars 2018), seul document de docs-internes publié en
+// accès libre par son auteur. Les normes ISO/IEC 7816 et 14443 (sous licence) et les supports de cours internes sont exclus.
+// Questions et réponses rédigées en français à partir du texte ; aucun extrait de la spécification n'est recopié.
+{"question": "Quels sont les états du cycle de vie d'une carte GlobalPlatform ?", "source": "GPC_CardSpecification", "page": 51, "reponse": "OP_READY, INITIALIZED, SECURED, CARD_LOCKED, TERMINATED"}
+{"question": "Quels états de la carte servent avant l'émission, et lesquels après ?", "source": "GPC_CardSpecification", "page": 51, "reponse": "OP_READY et INITIALIZED avant l'émission ; SECURED, CARD_LOCKED et TERMINATED après"}
+{"question": "Peut-on revenir de l'état INITIALIZED à OP_READY ?", "source": "GPC_CardSpecification", "page": 52, "reponse": "Non, la transition OP_READY vers INITIALIZED est irréversible"}
+{"question": "Quel est l'état de fonctionnement normal d'une carte une fois émise ?", "source": "GPC_CardSpecification", "page": 52, "reponse": "SECURED"}
+{"question": "Quelle application reste sélectionnable quand la carte est verrouillée (CARD_LOCKED) ?", "source": "GPC_CardSpecification", "page": 53, "reponse": "Seulement celle qui a le privilège Final Application ; la transition SECURED vers CARD_LOCKED est réversible"}
+{"question": "Quel est le numéro du privilège Card Lock et celui du privilège Card Terminate ?", "source": "GPC_CardSpecification", "page": 77, "reponse": "3 pour Card Lock, 4 pour Card Terminate"}
+{"question": "Quel privilège permet à une application de supprimer n'importe quel contenu de la carte ?", "source": "GPC_CardSpecification", "page": 77, "reponse": "Global Delete (privilège 11)"}
+{"question": "À qui le privilège Card Reset est-il attribué par défaut, et combien d'applications peuvent l'avoir en même temps ?", "source": "GPC_CardSpecification", "page": 78, "reponse": "À l'Issuer Security Domain ; une seule application à la fois"}
+{"question": "Quel privilège permet à une application de s'activer elle-même sur l'interface sans contact ?", "source": "GPC_CardSpecification", "page": 78, "reponse": "Contactless Self-Activation (privilège 19)"}
+{"question": "Comment sélectionner l'Issuer Security Domain avec la commande SELECT ?", "source": "GPC_CardSpecification", "page": 83, "reponse": "Avec une commande SELECT sans champ de données"}
+{"question": "Qu'est-ce qui différencie l'initiation explicite d'un Secure Channel de l'initiation implicite ?", "source": "GPC_CardSpecification", "page": 136, "reponse": "Explicite : demandée par l'entité hors carte (APDU) ou l'application via l'API ; implicite : déclenchée par le gestionnaire SCP à la première commande protégée"}
+{"question": "Qu'arrive-t-il aux clés de session quand une session Secure Channel se termine ?", "source": "GPC_CardSpecification", "page": 136, "reponse": "Elles sont effacées avec les ICV et les données de session ; le niveau de sécurité courant repasse à NO_SECURITY"}
+{"question": "Dans le niveau de sécurité courant d'un Secure Channel, que signifie le bit b1 ?", "source": "GPC_CardSpecification", "page": 139, "reponse": "C_MAC"}
+{"question": "Quel identifiant de protocole correspond à SCP03 et quelle cryptographie utilise-t-il ?", "source": "GPC_CardSpecification", "page": 140, "reponse": "'03', AES au lieu de DES"}
+{"question": "Quelle plage d'identifiants de Secure Channel Protocol est réservée à un usage propriétaire ?", "source": "GPC_CardSpecification", "page": 140, "reponse": "'F0' à 'FF'"}
+{"question": "Comment est codé l'état SELECTABLE d'une application dans le cycle de vie ?", "source": "GPC_CardSpecification", "page": 144, "reponse": "'07' (bits b3 b2 b1 à 1)"}
+{"question": "Que signifie le mot d'état 6982 renvoyé par une commande GlobalPlatform ?", "source": "GPC_CardSpecification", "page": 147, "reponse": "Security status not satisfied"}
+{"question": "Dans l'octet de classe, quel bit distingue une commande GlobalPlatform d'une commande ISO/IEC 7816 ?", "source": "GPC_CardSpecification", "page": 147, "reponse": "Le bit b8 (à 1 pour une commande GlobalPlatform)"}
+{"question": "Quel est le code INS de la commande DELETE ?", "source": "GPC_CardSpecification", "page": 155, "reponse": "'E4'"}
+{"question": "Avec GET STATUS, quelle valeur de P1 demande uniquement l'Issuer Security Domain ?", "source": "GPC_CardSpecification", "page": 164, "reponse": "'80' (INS 'F2')"}
+{"question": "Quel est le code INS de la commande INSTALL et à qui est-elle adressée ?", "source": "GPC_CardSpecification", "page": 168, "reponse": "'E6', adressée à un Security Domain"}
+{"question": "Dans la commande INSTALL, que signifient les valeurs 01 et 03 de P2 ?", "source": "GPC_CardSpecification", "page": 169, "reponse": "Début et fin du processus combiné chargement, installation et rendu sélectionnable"}
+{"question": "Comment sont numérotés les blocs envoyés par la commande LOAD ?", "source": "GPC_CardSpecification", "page": 179, "reponse": "Dans P2, de '00' à 'FF', strictement à la suite (INS 'E8')"}
+{"question": "Comment ouvrir un nouveau canal logique supplémentaire, et peut-on fermer le canal de base ?", "source": "GPC_CardSpecification", "page": 182, "reponse": "MANAGE CHANNEL (INS '70') avec P1 = '00' ; le canal de base (0) ne peut jamais être fermé"}
+{"question": "À quoi sert la commande SET STATUS ?", "source": "GPC_CardSpecification", "page": 194, "reponse": "À changer l'état du cycle de vie de la carte ou d'une application (INS 'F0')"}
+{"question": "Quels événements mettent fin à une session de personnalisation par STORE DATA ?", "source": "GPC_CardSpecification", "page": 196, "reponse": "Reset de la carte, désélection ou nouvelle sélection du Security Domain, reset du Secure Channel, nouvel INSTALL [for personalization], ou STORE DATA marqué dernier bloc"}
+{"question": "Comment calcule-t-on la valeur de contrôle (KCV) d'une clé AES ?", "source": "GPC_CardSpecification", "page": 221, "reponse": "On chiffre 16 octets de valeur '01' avec la clé et on garde les 3 premiers octets du résultat"}
+{"question": "Combien de canaux logiques supplémentaires SCP02 gère-t-il, et ce protocole est-il encore recommandé ?", "source": "GPC_CardSpecification", "page": 257, "reponse": "Jusqu'à 19 ; SCP02 est déprécié, SCP03 est recommandé"}
