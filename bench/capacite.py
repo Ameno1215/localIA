@@ -26,6 +26,7 @@ CONSIGNE = "\n\nRésume ce qui précède en une liste de points, de façon déta
 def options(p):
     p.add_argument("--roles", help="rôles à tester, séparés par des virgules (défaut : tous)")
     p.add_argument("--niveaux", help="concurrences, ex. 1,2,4,8")
+    p.add_argument("--niveaux-froid", help="concurrences du mode froid si elles diffèrent, ex. 1 (défaut : --niveaux)")
     p.add_argument("--longueurs", help="longueurs de prompt en tokens, ex. 4000,32000,64000")
     p.add_argument("--mode", choices=["froid", "prefixe", "les-deux"], default="les-deux")
     p.add_argument("--duree", type=float, help="durée d'un palier en secondes")
@@ -87,6 +88,7 @@ def lancer(args):
     cle = cle_maitre()
     roles = args.roles.split(",") if args.roles else list(cfg["roles"])
     niveaux = _liste(args.niveaux, c.get("niveaux", [1, 2, 4, 8]))
+    niveaux_froid = _liste(args.niveaux_froid, c.get("niveaux_froid", niveaux))
     longueurs = _liste(args.longueurs, c.get("longueurs", [4000, 32000]))
     duree = args.duree or c.get("duree_palier_s", 120)
     max_tokens = args.max_tokens or c.get("max_tokens", 256)
@@ -124,7 +126,7 @@ def lancer(args):
                     return [{"role": "user", "content": prefixes[i] + "\n" + gen.texte(min(SUFFIXE, lng)) + CONSIGNE}]
 
                 paliers, genou = [], None
-                for n in niveaux:
+                for n in (niveaux_froid if mode == "froid" else niveaux):
                     mesures, ecoule, metriques = palier(base, cle if args.via_passerelle else cle_d, r["modele"], n, duree, fabrique,
                                                         max_tokens, cfg.get("metriques", []), cle_m)
                     chaudes = [m for m in mesures if mode == "froid" or m.info["rang"] > 0]
@@ -164,4 +166,5 @@ def lancer(args):
                                "plafond_atteint": plafond_atteint})
         resultats[nom_role] = {"modele": r["modele"], "base": base, "contexte_max": cmax, "essais": essais}
 
-    sauver("capacite", cfg, {"duree_palier_s": duree, "max_tokens": max_tokens, "roles": resultats})
+    sauver("capacite", cfg, {"duree_palier_s": duree, "max_tokens": max_tokens, "niveaux": niveaux,
+                             "niveaux_froid": niveaux_froid, "roles": resultats})

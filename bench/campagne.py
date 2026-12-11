@@ -4,6 +4,8 @@
   python3 -m bench campagne --rapide           essai à blanc de toute la chaîne (≈ 1 h), paliers et durées réduits
   python3 -m bench campagne --phases 1-3,6     une partie seulement
   python3 -m bench campagne --endurance-heures 0   sans la phase 4
+  python3 -m bench campagne --protocole reference --phases 0-3,6
+                                               protocole de référence : sonde de démarrage, paliers longs
 
 Chaque phase tourne dans son propre processus (journaux collectés comme d'habitude) ; une phase en échec
 n'arrête pas les suivantes, sauf avec --arreter-sur-echec. Ctrl+C arrête la campagne et affiche le bilan.
@@ -16,7 +18,12 @@ Réglages dans [profils.<nom>.campagne] (voir config.toml) :
   - phase 4 : `endurance_heures`, `endurance_devs`, `sondes` (nœud → "" pour la machine locale, ou user@hôte) ;
   - phase 5 : seuls les scénarios qui ont une `commande` sont joués (campagne sans surveillance),
     sauf avec --pannes-manuelles ; en --rapide, seulement ceux de `pannes_rapides` s'il y en a ;
-  - `args` et `args_rapide` : options ajoutées à chaque phase.
+  - `args` et `args_rapide` : options ajoutées à chaque phase ;
+  - `protocoles.<nom>` : un protocole nommé (--protocole <nom>), avec ses propres `args` par phase (ajoutés
+    après les autres, ils l'emportent) et `sonde_demarrage = true` pour vérifier le mode de vLLM avant la
+    phase 1 (bench/demarrage.py) : sous le seuil, vLLM est relancé (`relance_vllm`, puis attente comme après
+    la phase 0) et la sonde refaite, `relances_max` fois au plus (défaut 2). Encore lent après : la campagne
+    continue, mais le bilan et le JSON le signalent (⚠).
 """
 import json
 import os
@@ -26,7 +33,8 @@ import sys
 import time
 from pathlib import Path
 
-from bench.commun import DEPOT, charger_config, dossier_resultats, requete
+from bench import demarrage
+from bench.commun import DEPOT, charger_config, dossier_resultats, requete, sauver
 
 ORDRE = [0, 1, 2, 3, 4, 5, 6]
 NOMS = {0: "réseau", 1: "capacité", 2: "charge", 3: "RAG", 4: "endurance", 5: "pannes", 6: "limites"}
@@ -49,6 +57,9 @@ def options(p):
     p.add_argument("--arreter-sur-echec", action="store_true", help="s'arrêter à la première phase en échec")
     p.add_argument("--duo-allume", action="store_true",
                    help="phase 0 sans arrêter vLLM (mesures moins propres, mais pas de redémarrage)")
+    p.add_argument("--protocole", help="protocole nommé de [profils.<nom>.campagne.protocoles], ex. reference")
+    p.add_argument("--sonde-demarrage", action="store_true",
+                   help="sonde de démarrage avant la phase 1, même hors protocole")
 
 
 def lire_phases(texte: str) -> list[int]:
@@ -71,12 +82,19 @@ class Campagne:
         self.c = cfg.get("campagne", {})
         self.profil = cfg["nom_profil"]
         self.bilan = []
+        self.sonde = None
+        self.proto = {}
+        if args.protocole:
+            protocoles = self.c.get("protocoles", {})
+            if args.protocole not in protocoles:
+                raise SystemExit(f"Protocole inconnu : {args.protocole} (connus : {', '.join(protocoles) or 'aucun'})")
+            self.proto = protocoles[args.protocole]
 
     def options_phase(self, phase: str) -> list[str]:
         args = list(self.c.get("args", {}).get(phase, ARGS.get(phase, [])))
         if self.args.rapide:
             args += self.c.get("args_rapide", {}).get(phase, ARGS_RAPIDE.get(phase, []))
-        return args
+        return args + list(self.proto.get("args", {}).get(phase, []))
 
     def bench(self, phase: str, *args) -> int:
         extra = ["--sans-journaux"] if self.args.sans_journaux else []
@@ -130,6 +148,47 @@ class Campagne:
             time.sleep(15)
         print("  ⚠ vLLM ne répond toujours pas : les phases suivantes risquent d'échouer.")
         return False
+
+    def sonde_demarrage(self):
+        """Mesure le mode de vLLM (bench/demarrage.py) ; s'il est lent, relance vLLM et recommence."""
+        reg = demarrage.reglages(self.cfg)
+        relance = self.c.get("relance_vllm", [])
+        relances_max = int(self.proto.get("relances_max", self.c.get("relances_max", 2)))
+        print(f"\n{'#' * 78}\n# Sonde de démarrage   ({time.strftime('%H:%M:%S')})\n{'#' * 78}", flush=True)
+        t0, essais, res = time.time(), [], None
+        for essai in range(relances_max + 1):
+            if essai:
+                print(f"vLLM en mode lent : relance {essai}/{relances_max}", flush=True)
+                for commande in relance:
+                    self.lancer(commande, shell=True)
+                if not self.attendre_vllm():
+                    break
+            try:
+                res = demarrage.mesurer(self.cfg, reg)
+            except Exception as e:  # noqa: BLE001 — la sonde ne doit pas faire tomber la campagne
+                print(f"  ⚠ sonde impossible : {e}")
+                res = None
+                break
+            essais.append({k: res.get(k) for k in ("vitesse", "vitesse_p95", "ttft_p50_s", "itl_p99_ms",
+                                                   "requetes_chaudes", "rapide")})
+            if res["rapide"] or not relance:
+                break
+        rapide = bool(res and res["rapide"])
+        relances = max(len(essais) - 1, 0)
+        if res is None:
+            etat, note = "échec (sonde)", "sonde impossible, campagne poursuivie"
+        elif rapide:
+            etat, note = "ok", f"{res['vitesse']} tok/s ≥ {reg['vitesse_min']}"
+        else:
+            etat = "lent"
+            note = (f"⚠ vLLM toujours lent : {res['vitesse']} tok/s < {reg['vitesse_min']}"
+                    + ("" if relance else " (pas de relance_vllm dans le profil)") + " — résultats non comparables")
+        if relances:
+            note += f", après {relances} relance(s) de vLLM"
+        self.sonde = {"reglages": reg, "essais": essais, "relances": relances, "rapide": rapide}
+        sauver("demarrage", self.cfg, {**(res or {}), "essais": essais, "relances": relances, "campagne": True})
+        self.bilan.append({"phase": "S", "nom": "sonde", "etat": etat, "duree_s": round(time.time() - t0),
+                           "note": note})
 
     def phase_1(self):
         if not (dossier_resultats() / "calibration.json").exists():
@@ -201,7 +260,14 @@ class Campagne:
 
     def jouer(self, phases):
         debut_campagne = time.time()
+        sonde = (self.proto.get("sonde_demarrage") or self.args.sonde_demarrage) and not self.args.rapide
         for n in phases:
+            if n == 1 and sonde:
+                try:
+                    self.sonde_demarrage()
+                except KeyboardInterrupt:
+                    print("\nCampagne interrompue.")
+                    break
             print(f"\n{'#' * 78}\n# Phase {n} — {NOMS[n]}   ({time.strftime('%H:%M:%S')})\n{'#' * 78}", flush=True)
             t0 = time.time()
             try:
@@ -220,15 +286,17 @@ class Campagne:
         self.afficher(time.time() - debut_campagne)
 
     def afficher(self, duree):
-        print(f"\n{'=' * 78}\nBilan de la campagne ({'rapide, ' if self.args.rapide else ''}profil {self.profil}, "
+        proto = f"protocole {self.args.protocole}, " if self.args.protocole else ""
+        print(f"\n{'=' * 78}\nBilan de la campagne ({'rapide, ' if self.args.rapide else ''}{proto}profil {self.profil}, "
               f"{duree / 3600:.1f} h)\n{'=' * 78}")
         for b in self.bilan:
-            symbole = {"ok": "✅", "sautée": "⏭"}.get(b["etat"], "❌")
+            symbole = {"ok": "✅", "sautée": "⏭", "lent": "⚠"}.get(b["etat"], "❌")
             print(f"  {symbole} phase {b['phase']} {b['nom']:<10} {b['etat']:<16} {b['duree_s'] / 60:6.1f} min  "
                   f"{b['note']}")
         f = dossier_resultats() / f"campagne-{time.strftime('%Y%m%d-%H%M%S')}.json"
-        f.write_text(json.dumps({"profil": self.profil, "rapide": self.args.rapide, "duree_s": round(duree),
-                                 "phases": self.bilan}, indent=2, ensure_ascii=False))
+        f.write_text(json.dumps({"profil": self.profil, "rapide": self.args.rapide, "protocole": self.args.protocole,
+                                 "duree_s": round(duree), "sonde_demarrage": self.sonde, "phases": self.bilan},
+                                indent=2, ensure_ascii=False))
         print(f"→ {f}\n")
 
 
@@ -239,4 +307,4 @@ def lancer(args):
     c.jouer(lire_phases(args.phases))
     print("Tableau go / no-go :", flush=True)
     c.bench("rapport")
-    return 0 if all(b["etat"] in ("ok", "sautée") for b in c.bilan) else 1
+    return 0 if all(b["etat"] in ("ok", "sautée", "lent") for b in c.bilan) else 1

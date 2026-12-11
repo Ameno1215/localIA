@@ -335,6 +335,52 @@ FAUX_RESEAU = "1"
         self.assertIn("vLLM prêt", p.stdout)
         self.assertEqual(self.resultat("campagne")["phases"][0]["etat"], "échec (code 127)")
 
+    def test_12_sonde_demarrage(self):
+        self.bench("demarrage", "--duree", "3", "--longueur", "500")
+        d = self.resultat("demarrage")
+        self.assertTrue(d["rapide"], d)
+        self.assertGreater(d["requetes_chaudes"], 0)
+        p = subprocess.run([sys.executable, "-m", "bench", "demarrage", "--duree", "2", "--longueur", "500",
+                            "--seuil", "1000000"], cwd=DEPOT, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 1, p.stdout)
+        self.assertIn("lent", p.stdout)
+
+    def test_13_campagne_protocole_reference(self):
+        # Sonde toujours « lente » (seuil inatteignable) : 2 relances de vLLM, puis la campagne continue et le signale
+        trace = self.tmp / "relances.txt"
+        cfg = self.tmp / "config-protocole.toml"
+        cfg.write_text(Path(self.env["BENCH_CONFIG"]).read_text().replace("[profils.test.campagne]\n", f"""[profils.test.campagne]
+relance_vllm = ["echo relance >> {trace}"]
+attente_vllm_s = 30
+[profils.test.campagne.protocoles.ref]
+sonde_demarrage = true
+relances_max = 2
+[profils.test.campagne.protocoles.ref.args]
+capacite = ["--longueurs", "500", "--niveaux", "1,2", "--niveaux-froid", "1", "--duree", "1"]
+[profils.test.demarrage]
+longueur = 500
+duree_s = 2
+vitesse_min = 1000000.0
+"""))
+        p = subprocess.run([sys.executable, "-m", "bench", "campagne", "--protocole", "ref", "--phases", "1"],
+                           cwd=DEPOT, stdin=subprocess.DEVNULL, env={**self.env, "BENCH_CONFIG": str(cfg)},
+                           capture_output=True, text=True, timeout=180)
+        self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
+        self.assertEqual(trace.read_text().split(), ["relance", "relance"], p.stdout)
+        c = self.resultat("campagne")
+        self.assertEqual(c["protocole"], "ref")
+        etats = {b["phase"]: b["etat"] for b in c["phases"]}
+        self.assertEqual(etats, {"S": "lent", 1: "ok"}, c)
+        self.assertEqual(c["sonde_demarrage"]["relances"], 2)
+        self.assertEqual(len(c["sonde_demarrage"]["essais"]), 3)
+        cap = self.resultat("capacite")
+        self.assertEqual(cap["niveaux_froid"], [1])
+        modes = {(e["mode"], len(e["paliers"])) for e in cap["roles"]["code-agent"]["essais"]}
+        self.assertEqual(modes, {("froid", 1), ("prefixe", 2)})
+        p = subprocess.run([sys.executable, "-m", "bench", "campagne", "--protocole", "inconnu", "--phases", "1"],
+                           cwd=DEPOT, env={**self.env, "BENCH_CONFIG": str(cfg)}, capture_output=True, text=True)
+        self.assertIn("Protocole inconnu", p.stdout + p.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
