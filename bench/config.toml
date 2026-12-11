@@ -266,11 +266,11 @@ relances_max = 2
 [profils.spark.campagne.protocoles.reference.args]
 capacite = ["--longueurs", "4000,32000,64000", "--niveaux", "1,4,8,16", "--niveaux-froid", "1", "--duree", "600"]
 
-# Sonde de démarrage (python3 -m bench demarrage) : 1 client, 32K, mode prefixe. Le 10/12/2026, un même
-# réglage a donné ~30 tok/s (démarrage rapide) ou ~24 tok/s (lent) ; 28 sépare les deux.
+# Sonde de démarrage (python3 -m bench demarrage) : 1 client, 32K, mode prefixe, vitesse p95. Les 9 et
+# 10/12/2026, un même réglage a donné un p95 de 29-30 tok/s (démarrage rapide) ou 22-26 (lent) ; 28 sépare les deux.
 [profils.spark.demarrage]
 longueur = 32000
-duree_s = 120
+duree_s = 180
 max_tokens = 512
 vitesse_min = 28.0
 
