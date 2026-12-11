@@ -1,8 +1,8 @@
 # Plan de tests de charge et de limites : 4 DGX Spark (vLLM + LiteLLM + OpenCode)
 
-> **Date** : 2026-11-09 (plan d'origine), ajouté au dépôt le 2026-11-20 · **Auteur** : Tim · **Statut** : à jour, à dérouler à l'étape 3
+> **Date** : 2026-11-09 (plan d'origine), ajouté au dépôt le 2026-11-20 · **Auteur** : Tim · **Statut** : à jour, déroulé à l'étape 2
 
-Détail de l'**étape 3** du [processus de benchmark](benchmark-modeles.md). Traduction du plan de Tim ; les chiffres tirés de mesures publiées gardent leur source (liens en bas de page).
+Détail de l'**étape 2** du [processus de benchmark](benchmark-modeles.md). Les phases 0 à 6, plus une phase 7 de qualité avec OpenCode, sont automatisées par la suite `bench/` ([PR #23](https://github.com/Ameno1215/localIA/pull/23)). Traduction du plan de Tim ; les chiffres tirés de mesures publiées gardent leur source (liens en bas de page).
 
 ## Contexte
 
@@ -162,7 +162,7 @@ vllm bench serve --backend vllm-rerank --endpoint /rerank \
 - Ingérer en masse ~2 000 pages de datasheets pendant la phase 2 ; surveiller le TPOT de `vision` et le `MemAvailable` du Spark 4.
 - Lancer le test de rappel@5 du jeu RAG (étape 4 et § 4.10 de [PLAN-EVALUATION.md](../../PLAN-EVALUATION.md)), avec et sans reranker.
 
-Dans notre pile actuelle, les embeddings (bge-m3) et le reranker tournent dans `mcp-docs` sur le Spark 1, ou sur le serveur annexe avec la PR #15 : adapter les adresses et les modèles.
+Dans notre pile actuelle, les embeddings (bge-m3) et le reranker tournent dans `mcp-docs` sur le Spark 1, ou sur le serveur annexe avec la PR #27 : adapter les adresses et les modèles.
 
 ### Phase 4 : endurance et température (une nuit, puis une journée chaude)
 
