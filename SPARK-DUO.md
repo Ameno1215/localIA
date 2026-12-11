@@ -94,13 +94,17 @@ network:
   ethernets:
     enp1s0f0np0:
       addresses: [192.168.100.10/24]
+      mtu: 9000
     enP2p1s0f0np0:
       addresses: [192.168.101.10/24]
+      mtu: 9000
 NETPLAN
 sudo chmod 600 /etc/netplan/40-qsfp.yaml && sudo netplan apply
 ```
 
 Spark 2 : le même fichier avec `192.168.100.11/24` et `192.168.101.11/24`.
+
+`mtu: 9000` (trames « jumbo ») : la valeur que le guide NVIDIA ([Connect multiple Sparks](https://build.nvidia.com/spark/connect-multiple-sparks/advance), `--topology direct --mtu 9000`) et `eugr/spark-vllm-docker` appliquent pour deux Spark reliés en direct. Sans elle, l'interface reste à 1500 et RoCE envoie des paquets de 1024 octets au lieu de 4096. **Les deux Spark doivent avoir le même MTU.** `netplan apply` coupe le câble quelques secondes : le faire duo arrêté.
 
 Vérifier sur chaque Spark : `ip -br addr | grep 192.168.10` montre les deux adresses, interfaces `UP`.
 
@@ -112,7 +116,32 @@ ping -c3 192.168.101.11
 ssh admin_spark19e5@192.168.100.11 hostname     # servira aux copies
 ```
 
-Facultatif, débit RDMA réel (paquet `perftest`) : `ib_write_bw -d rocep1s0f0 --report_gbits` sur le Spark 2, puis la même commande suivie de `192.168.100.11` sur le Spark 1. Attendu : 90 à 100 Gb/s pour une moitié.
+Pings jumbo (MTU 9000 des deux côtés) : `ping -c3 -M do -s 8972 192.168.100.11` et `ping -c3 -M do -s 8972 192.168.101.11`.
+
+### 3.6 Vérifier le câble et son débit RDMA
+
+Sur **chaque** Spark (lecture seule) : interfaces `(Up)`, IP, MTU 9000, MTU RDMA 4096, index GID, sous-réseaux, pare-feu.
+
+```bash
+./scripts/spark-duo/verifier-reseau.sh 192.168.100.11 192.168.101.11   # sur le Spark 1 (IP du Spark 2)
+./scripts/spark-duo/verifier-reseau.sh 192.168.100.10 192.168.101.10   # sur le Spark 2 (IP du Spark 1)
+```
+
+Débit RDMA réel, **les deux moitiés en même temps** (paquet `perftest`, duo arrêté). Chaque moitié passe par son propre lien PCIe et plafonne à ~100 Gb/s : il faut les deux pour atteindre les ~200 Gb/s du câble.
+
+```bash
+# Spark 2 (serveur), les deux en même temps
+ib_write_bw -d rocep1s0f0   -p 18515 -q 4 -R --report_gbits &
+ib_write_bw -d roceP2p1s0f0 -p 18516 -q 4 -R --report_gbits &
+wait
+
+# Spark 1 (client)
+ib_write_bw -d rocep1s0f0   -p 18515 -q 4 -R --report_gbits 192.168.100.11 &
+ib_write_bw -d roceP2p1s0f0 -p 18516 -q 4 -R --report_gbits 192.168.101.11 &
+wait
+```
+
+Attendu : ~95 à 110 Gb/s par moitié (colonne `BW average`), donc ~190 à 200 Gb/s au total. Nettement moins sur une moitié : MTU, câble, ou port d'une autre vitesse (`ibv_devinfo -v -d rocep1s0f0 | grep active_speed`). Latence : `ib_write_lat -d rocep1s0f0 -R` / `ib_write_lat -d rocep1s0f0 -R 192.168.100.11`, ~1,5 µs attendu.
 
 ### 3.5 Valeurs du `.env` (Spark 1, puis copiées sur le Spark 2)
 
@@ -251,7 +280,7 @@ Attendu dans les journaux, dans l'ordre :
 
 1. `Local node IP: 192.168.100.10` (sinon : `DUO_IP_TETE`, section 3.5) ;
 2. `Attente du Spark 2…` quelques secondes, puis `Cluster prêt : 2 GPU` ;
-3. avec `DUO_NCCL_DEBUG=INFO`, des lignes `NET/IB : Using [0]rocep1s0f0` et `via NET/IB` : NCCL passe par le câble en RDMA. `NET/Socket` signifierait TCP : ça marche, mais bien plus lentement (vérifier `DUO_HCA`) ;
+3. avec `DUO_NCCL_DEBUG=INFO`, une ligne `NET/IB : Using [0]rocep1s0f0:1/RoCE [1]roceP2p1s0f0:1/RoCE` (**les deux** moitiés : avec `[0]` seul, NCCL n'utilise que la moitié du câble) et des lignes `via NET/IB` : NCCL passe par le câble en RDMA. `NET/Socket` signifierait TCP : ça marche, mais bien plus lentement (vérifier `DUO_HCA`). Extraire ces lignes : `docker compose logs vllm | grep -E "NET/IB|NET/Socket|via NET"` ;
 4. `Available KV cache memory: … GiB` (la place pour le contexte, par Spark) ;
 5. `Application startup complete` : **c'est prêt**. Ctrl+C ne quitte que les journaux.
 
@@ -330,6 +359,9 @@ Pour gagner de la place : déplacer TEI (embeddings + reranker) et Qdrant sur le
 | `Ray absent de l'image` ou `ray: command not found` | Image sans Ray (`vllm/vllm-openai`) : `VLLM_IMAGE=eugr/spark-vllm:nightly-20261015` sur les deux Spark |
 | `Free memory on device cuda:0 (… GiB) on startup is less than desired GPU memory utilization` | D'abord vider le cache disque (laissé par un gros téléchargement ou un `rsync`) sur les deux Spark : `sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'`. Si le chiffre ne bouge pas : baisser `VLLM_GPU_UTIL` sous « Gio libres ÷ 121,7 » (0.68 pour 86 Gio) sur les deux Spark |
 | `NET/Socket` au lieu de `NET/IB` dans les journaux | `DUO_HCA` faux ou `/dev/infiniband` absent : `ibdev2netdev` (3.2) |
+| `NET/IB : Using [0]rocep1s0f0` sans `[1]roceP2p1s0f0` | NCCL n'utilise qu'une moitié du câble (~100 Gb/s) : `DUO_HCA` doit lister les deux cartes, et chaque moitié avoir son IP (3.3, 3.6) |
+| Débit plus bas qu'attendu | Section 11 : décodage spéculatif, MTU 9000, mode sans Ray |
+| `DUO_BACKEND=mp` : la tête attend sans fin | Le conteneur `ray-worker` du Spark 2 a-t-il `DUO_BACKEND=mp` ? `docker compose logs --tail 50 ray-worker` sur le Spark 2 ; mêmes `.env` et `.env.vllm` des deux côtés (5.5) |
 | `modeles.py telecharger` : `Permission denied: '/work/models/…'` | `models/` appartient à root : section 5.2 |
 | `-bash: c2: No such file or directory` (ou tout `<…>`) | Un exemple de commande a été collé sans remplacer `<…>` |
 
@@ -347,6 +379,37 @@ cd /home/admin_spark4c7c/data/ws/ia-locale && docker compose up -d
 ```
 
 Pendant le duo, lancer **toutes** les commandes (`docker compose …`, `./scripts/…`, le panneau web) depuis le dossier duo : lancées depuis l'ancien dossier, elles agiraient sur l'installation 1 Spark.
+
+## 11. Vitesse : ce qu'il faut attendre et comment l'améliorer
+
+**Le duo ne rend pas une requête plus rapide qu'un Spark seul** (section 1). À chaque jeton, chaque couche échange des petits messages par le câble : c'est la *latence* du lien qui coûte, pas son débit. On gagne surtout en taille de modèle et en requêtes en parallèle.
+
+Ordres de grandeur, 1 requête, 2 Spark en TP2 (mesures publiques, forum NVIDIA, octobre-novembre 2026) :
+
+| Modèle | Sans décodage spéculatif | Avec | Source |
+|---|---|---|---|
+| Qwen3.8-Flash-Next NVFP4 | ~22 à 30 tok/s (1 req.), ~140 tok/s cumulés à 8 req. | ~31 tok/s (MTP 1 jeton), 45,7 tok/s annoncés par la recette MiaAI-Lab | [recette et mesures 2 Spark](https://forums.developer.nvidia.com/t/qwen3-8-flash-next-nvfp4-on-2x-dgx-spark-recipe-benchmarks-and-the-patch-it-needs-to-load/382634) |
+| DeepSeek-V4-Flash | | ~40 tok/s (DSpark, 5 jetons), ~67 tok/s cumulés à 4 req. | [forum](https://forums.developer.nvidia.com/t/dual-dgx-spark-deepseek-v4-flash-0731-dspark-1-76m-token-kv-pool-at-400k-context-40-tok-s-single-stream-70-at-4-concurrent/380985) |
+| Nemotron 3.5 Super 120B (chez nous) | 28 à 32 tok/s (09/11/2026) | non mesuré en duo ; 51 tok/s sur **un** Spark chez NVIDIA, avec son brouillon | SPARK-DUO.md, AUDIT-NVIDIA.md |
+
+Donc ~30 tok/s sans décodage spéculatif est **normal** pour ces modèles en duo. Leviers, du plus rentable au moins rentable :
+
+1. **Décodage spéculatif** (`VLLM_SPEC_ARGS`) : coupé pour le premier test du duo, jamais remis. C'est ce qui sépare nos 28 tok/s des 51 tok/s de NVIDIA pour Nemotron. Remettre la ligne du profil (brouillon LiLiCorr pour Nemotron ; MTP 1 jeton pour Qwen3.8-Flash-Next, si l'image a le correctif vLLM requis), sur les deux Spark, puis mesurer.
+2. **MTU 9000** (section 3.3) : ce que NVIDIA applique en direct. Vérifier avec `verifier-reseau.sh` (3.6).
+3. **Mode sans Ray** (`DUO_BACKEND=mp`) : le mode par défaut de `eugr/spark-vllm-docker`, dont s'inspirent les guides NVIDIA multi-Spark. vLLM lance directement un processus sur chaque Spark (`--nnodes 2`), sans passer par Ray. Gain attendu : modeste et **non mesuré ici** ; l'image doit être la même des deux côtés. À tester ainsi :
+
+```bash
+# Les deux Spark : dans le .env (le même des deux côtés)
+DUO_BACKEND=mp
+# Spark 2, puis Spark 1
+docker compose up -d --force-recreate ray-worker      # Spark 2
+docker compose up -d --force-recreate vllm            # Spark 1
+docker compose logs -f vllm                           # « Mode sans Ray », puis « Application startup complete »
+```
+
+En mode `mp`, le Spark 2 lance son propre `vllm serve --headless` avec **exactement** les mêmes arguments que le Spark 1 (même `.env`, même `.env.vllm`, mêmes dossiers de modèles). Retour arrière : `DUO_BACKEND=ray` (ou ligne supprimée) des deux côtés, puis les deux mêmes commandes.
+
+**Mesurer avant/après** chaque changement, une seule chose à la fois, sur le Spark 1 : `./scripts/02-verifier-spark.sh` (ligne débit) ou le banc de charge (`docs/processus/plan-tests-charge.md`). Noter le tok/s à 1 requête et à 8 requêtes.
 
 ---
 

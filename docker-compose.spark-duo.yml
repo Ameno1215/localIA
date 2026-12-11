@@ -20,10 +20,15 @@ x-reseau-duo: &reseau-duo
   NCCL_IB_GID_INDEX: ${DUO_GID_INDEX:-3}
   # INFO pour vérifier que NCCL utilise bien le câble : « NET/IB : Using [0]rocep… » (et non « NET/Socket »)
   NCCL_DEBUG: ${DUO_NCCL_DEBUG:-WARN}
+  # Comme eugr/spark-vllm-docker (launch-cluster.sh) : NCCL ne restreint pas ses fils aux cœurs « proches » de la carte
+  NCCL_IGNORE_CPU_AFFINITY: "1"
   # Ray tue des processus quand la mémoire « semble » pleine : faux positifs avec la mémoire unifiée du Spark
   RAY_memory_monitor_refresh_ms: "0"
   DUO_IP_TETE: ${DUO_IP_TETE}
   DUO_RAY_PORT: ${DUO_RAY_PORT:-6379}
+  # ray (défaut, validé) ou mp (sans Ray, comme eugr/spark-vllm-docker) : SPARK-DUO.md, section 11
+  DUO_BACKEND: ${DUO_BACKEND:-ray}
+  DUO_MASTER_PORT: ${DUO_MASTER_PORT:-29501}
 
 services:
   vllm:

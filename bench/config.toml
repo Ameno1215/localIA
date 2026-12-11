@@ -1,0 +1,312 @@
+# Configuration de la suite de tests de charge et de limites (voir bench/README.md).
+#
+# Un « profil » décrit une installation : où sont la passerelle LiteLLM, les serveurs vLLM,
+# la pile RAG, et quelle charge lui envoyer. On choisit le profil avec --profil ou BENCH_PROFIL.
+# Les « rôles » (code-agent, fast, vision) sont ceux du benchmark ; chaque rôle pointe vers
+# un nom de modèle LiteLLM et, pour la phase 1, vers son serveur vLLM direct.
+
+profil_defaut = "pc-test"
+
+# Profil pris d'office sur ces machines (nom d'hôte → profil), quand ni --profil ni BENCH_PROFIL ne sont donnés :
+# évite de lancer par erreur le profil pc-test sur le Spark (mauvais seuils, mauvaises pannes jouées).
+[profils_par_hote]
+spark-4c7c = "spark"
+
+# Objectifs de service (SLO) et critères go / no-go du benchmark, communs à tous les profils.
+# Un profil peut en redéfinir une partie dans sa propre section [profils.<nom>.slo].
+[slo]
+ttft_chaud_s = 3.0          # TTFT p95 d'un tour suivant (préfixe en cache)
+ttft_froid_64k_s = 45.0     # TTFT p95 d'un prompt froid de 64K tokens (proportionnel en dessous)
+itl_p99_ms = 150.0          # latence inter-tokens p99
+taux_erreur = 0.005         # 0,5 % toutes causes
+surcout_litellm_p95_ms = 50.0
+rerank_p95_ms = 500.0       # 50 candidats
+recherche_p95_ms = 200.0    # requête vectorielle
+rappel5 = 0.85              # rappel@5 RAG avec reranker
+genou_code_agent = 15       # sessions simultanées à 32K, TPOT p95 tenu
+genou_fast = 30             # requêtes simultanées, TPOT p95 tenu
+reprise_max_s = 600         # modèle revenu en moins de 10 min
+derive_endurance = 0.10     # latence p95 à moins de 10 % de la première heure
+frequence_min_mhz = 1400
+acpi_max_c = 90.0
+taux_outils_invalides = 0.02
+qualite_min = 0.5           # part de tickets internes résolus (phase 7) ; à fixer par l'équipe
+
+[slo.vitesse_min]           # tok/s par requête au 95e centile (le plus lent)
+code-agent = 20.0
+fast = 50.0
+vision = 10.0
+
+# ---------------------------------------------------------------------------
+# PC de test actuel : un seul vLLM (qwen-local, Qwen3.5-4B, 2 séquences max).
+# Seuils revus à la baisse : le but ici est de valider la suite, pas la machine.
+# ---------------------------------------------------------------------------
+[profils.pc-test]
+passerelle = "http://localhost:4000"
+metriques = ["http://localhost:8000/metrics"]
+
+[profils.pc-test.roles.code-agent]
+modele = "qwen-local"
+direct = "http://localhost:8000"
+
+[profils.pc-test.slo]
+genou_code_agent = 2
+genou_fast = 2
+
+[profils.pc-test.slo.vitesse_min]
+code-agent = 20.0
+fast = 20.0
+vision = 10.0
+
+[profils.pc-test.capacite]
+niveaux = [1, 2, 4]
+longueurs = [2000, 16000, 32000]
+duree_palier_s = 60
+max_tokens = 256
+
+[profils.pc-test.charge]
+paliers = [1, 2, 4]
+palier_cible = 2
+duree_palier_s = 300
+etapes = [8, 15]
+contexte_debut = 2000
+contexte_fin = 20000
+systeme_tokens = 1500
+reflexion_s = [5, 20]
+max_tokens = 300
+prob_rag = 0.3
+modele_embeddings = "bge-m3"
+max_parallel_par_cle = 2
+
+[profils.pc-test.charge.melange]
+code-agent = 1.0
+
+# Phase 3 : à lancer DANS le réseau docker (TEI et le reranker n'ont pas de port publié).
+[profils.pc-test.rag]
+backend = "tei"
+embed = "http://tei-embed"
+rerank = "http://tei-rerank"
+qdrant = "http://qdrant:6333"
+collection = "docs_internes"
+questions = "bench/donnees/questions_rag.jsonl"
+concurrences = [1, 4, 8]
+requetes_par_niveau = 40
+candidats_rerank = 50
+
+[profils.pc-test.limites]
+role = "code-agent"
+requetes_gourmandes = 20
+plafond_sans_max_tokens = 8192
+concurrence_outils = 4
+essais_outils = 20
+
+# Journaux copiés à la fin de chaque phase dans resultats/journaux/ ({debut} = début de la phase, UTC)
+[profils.pc-test.journaux.commandes]
+vllm = "docker compose logs --no-color --timestamps --since {debut} vllm"
+litellm = "docker compose logs --no-color --timestamps --since {debut} litellm"
+conteneurs = "docker compose ps -a"
+gpu = "nvidia-smi"
+reglages = "grep -E '^(COMPOSE_FILE|VLLM_)' .env | sed -E 's/^(VLLM_API_KEY)=.*/\\1=…/'"
+
+# python3 -m bench campagne : phases 0 à 6 à la suite (pas de réseau ni de sonde distante sur le PC de test)
+[profils.pc-test.campagne]
+commande_rag = "docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag --profil pc-test"
+endurance_heures = 1
+endurance_devs = 2
+pannes_rapides = ["litellm-redemarrage"]
+[profils.pc-test.campagne.sondes]
+pc = ""
+
+[[profils.pc-test.pannes]]
+nom = "vllm-arret"
+role = "code-agent"
+consigne = "Arrête vLLM : docker compose stop vllm, attends 20 s, puis docker compose start vllm"
+commande = "docker compose stop vllm && sleep 20 && docker compose start vllm"
+
+[[profils.pc-test.pannes]]
+nom = "litellm-redemarrage"
+role = "code-agent"
+consigne = "Redémarre LiteLLM et Postgres : docker compose restart postgres litellm"
+commande = "docker compose restart postgres litellm"
+
+[profils.pc-test.qualite]
+taches = "bench/donnees/taches"
+commande_agent = ["opencode", "run", "--auto"]
+modele_agent = ""           # ex. "ia-locale/qwen-local" ; vide = modèle par défaut d'OpenCode
+role_vision = ""            # pas de modèle vision sur le PC de test
+
+# ---------------------------------------------------------------------------
+# Duo de DGX Spark validé le 09/11/2026 (SPARK-DUO.md, branche spark-duo) :
+#   un seul modèle, servi sous le nom qwen-local, réparti sur les deux Spark (tensor parallel 2, Ray) ;
+#   Spark 1 (spark-4c7c) : vLLM (tête Ray) + LiteLLM, Postgres, Qdrant, TEI (vLLM pooling), MCP, Caddy ;
+#   Spark 2 (spark-19e5) : ray-worker seulement.
+#
+# À lancer SUR LE SPARK 1, depuis le dossier duo (/home/admin_spark4c7c/data/ws/ia-locale-duo) :
+#   - LiteLLM n'écoute que sur 127.0.0.1:4000 (le réseau passe par Caddy en HTTPS) ;
+#   - vLLM est sur le réseau de l'hôte, mais le pare-feu ne l'ouvre qu'au câble et à Docker, et il exige
+#     VLLM_API_KEY (lue dans .env grâce à cle_env) ;
+#   - les commandes des pannes (docker compose …) visent la pile duo de ce dossier.
+#
+# Le profil de modèle actif (scripts/modeles.py) fixe le contexte et VLLM_MAX_SEQS : à 8 (profils actuels),
+# vLLM ne traite jamais plus de 8 requêtes à la fois, et le genou de la phase 1 ne peut pas dépasser 8.
+# Les paliers au-delà montrent la file d'attente. Pour viser genou_code_agent (15), monter VLLM_MAX_SEQS.
+# ---------------------------------------------------------------------------
+[profils.spark]
+passerelle = "http://127.0.0.1:4000"
+metriques = ["http://127.0.0.1:8000/metrics"]
+metriques_cle_env = "VLLM_API_KEY"   # vLLM protège aussi /metrics quand VLLM_API_KEY est fixée
+
+[profils.spark.roles.code-agent]
+modele = "qwen-local"
+direct = "http://127.0.0.1:8000"
+cle_env = "VLLM_API_KEY"
+
+[profils.spark.capacite]
+niveaux = [1, 2, 4, 6, 8, 12, 16]
+longueurs = [4000, 32000, 64000]
+duree_palier_s = 180
+max_tokens = 512
+
+[profils.spark.charge]
+paliers = [10, 20, 30, 45]
+palier_cible = 30
+duree_palier_s = 900
+etapes = [15, 30]
+contexte_debut = 10000
+contexte_fin = 80000
+systeme_tokens = 6000
+reflexion_s = [5, 30]
+max_tokens = 512
+prob_rag = 0.2
+modele_embeddings = "bge-m3"
+max_parallel_par_cle = 4
+
+[profils.spark.charge.melange]
+code-agent = 1.0            # un seul modèle en duo
+
+# Dans le réseau Docker du Spark 1 (TEI n'a pas de port publié), voir bench/README.md, phase 3 :
+#   docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag --profil spark
+[profils.spark.rag]
+backend = "vllm"
+embed = "http://tei-embed"
+rerank = "http://tei-rerank"
+qdrant = "http://qdrant:6333"
+collection = "docs_internes"
+questions = "bench/donnees/questions_rag.jsonl"
+concurrences = [1, 8, 16, 32]
+requetes_par_niveau = 200
+candidats_rerank = 50
+
+[profils.spark.limites]
+role = "code-agent"
+requetes_gourmandes = 20
+plafond_sans_max_tokens = 8192
+concurrence_outils = 8
+essais_outils = 100
+
+# Journaux copiés à la fin de chaque phase dans resultats/journaux/ ({debut} = début de la phase, UTC).
+# Le démarrage de vLLM (arguments, cache de préfixe, MTP) est pris en entier : il précède souvent la phase.
+[profils.spark.journaux.commandes]
+vllm = "docker compose logs --no-color --timestamps --since {debut} vllm"
+vllm-demarrage = "docker compose logs --no-color vllm | grep -E 'non-default args|Initializing a V1|prefix|Mamba|speculative|KV cache|Maximum concurrency|Application startup' | cut -c1-2000"
+spec-decoding = "docker compose logs --no-color --since {debut} vllm | grep -E 'SpecDecoding|Prefix cache hit rate'"
+litellm = "docker compose logs --no-color --timestamps --since {debut} litellm"
+spark2-ray-worker = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose logs --no-color --timestamps --since {debut} ray-worker'"
+conteneurs = "docker compose ps -a"
+ray = "docker compose exec -T vllm ray status"
+gpu = "nvidia-smi"
+spark2-gpu = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark19e5@192.168.100.11 nvidia-smi"
+memoire = "free -h"
+reglages = "grep -E '^(COMPOSE_FILE|VLLM_|DUO_)' .env | sed -E 's/^(VLLM_API_KEY)=.*/\\1=…/'; cat .env.vllm 2>/dev/null"
+version = "git log --oneline -1; git branch --show-current"
+
+# python3 -m bench campagne : phases 0 à 6 à la suite, lancée sur le Spark 1 dans tmux (≈ 15 h, endurance comprise).
+# Essai à blanc de toute la chaîne d'abord : python3 -m bench campagne --rapide (≈ 1 h).
+[profils.spark.campagne]
+commande_rag = "docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag --profil spark"
+endurance_heures = 8
+endurance_devs = 21
+pannes_rapides = ["litellm-redemarrage"]   # en --rapide : pas de redémarrage de vLLM (≈ 11 min)
+
+# Phase 0 : vLLM et le ray-worker arrêtés pendant la mesure (mémoire GPU et câble libres), relancés ensuite
+# (Spark 2 d'abord), puis attente de vLLM (~11 min). --duo-allume pour mesurer sans rien arrêter.
+arret_avant_reseau = [
+  "docker compose stop vllm",
+  "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose stop ray-worker'",
+]
+relance_apres_reseau = [
+  "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose up -d ray-worker'",
+  "docker compose up -d vllm",
+]
+attente_vllm_s = 1800
+# Relance complète de vLLM (Spark 2 d'abord) quand la sonde de démarrage le trouve en mode lent (--protocole reference)
+relance_vllm = [
+  "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose up -d --force-recreate ray-worker'",
+  "docker compose up -d --force-recreate vllm",
+]
+
+[profils.spark.campagne.reseau]            # variables de bench/reseau.sh (phase 0), par le câble
+NOEUDS = "admin_spark4c7c@192.168.100.10 admin_spark19e5@192.168.100.11"   # compte@IP du câble
+IB_DEV = "rocep1s0f0"
+IFACE = "enp1s0f0np0"
+NCCL_HCA = "rocep1s0f0,roceP2p1s0f0"
+IB_MIN_GBITS = 80      # une moitié du port : 90 à 100 Gb/s attendus (SPARK-DUO.md, 3.4)
+NCCL_MIN_GO_S = 10     # plancher sous lequel NCCL est sans doute retombé en TCP ; à ajuster après la 1re mesure
+
+[profils.spark.campagne.sondes]            # phase 4 : "" = sonde locale, sinon par ssh
+spark1 = ""
+spark2 = "admin_spark19e5@192.168.100.11"
+
+# Protocole de référence (--protocole reference), pour comparer deux architectures : voir bench/README.md.
+# Sonde de démarrage avant la phase 1 (vLLM relancé s'il est en mode lent, 2 fois au plus), puis phase 1
+# resserrée sur des paliers de 10 min : mode prefixe à 1, 4, 8, 16 clients, mode froid à 1 client seulement.
+[profils.spark.campagne.protocoles.reference]
+sonde_demarrage = true
+relances_max = 2
+[profils.spark.campagne.protocoles.reference.args]
+capacite = ["--longueurs", "4000,32000,64000", "--niveaux", "1,4,8,16", "--niveaux-froid", "1", "--duree", "600"]
+
+# Sonde de démarrage (python3 -m bench demarrage) : 1 client, 32K, mode prefixe, vitesse p95. Les 9 et
+# 10/12/2026, un même réglage a donné un p95 de 29-30 tok/s (démarrage rapide) ou 22-26 (lent) ; 28 sépare les deux.
+[profils.spark.demarrage]
+longueur = 32000
+duree_s = 180
+max_tokens = 512
+vitesse_min = 28.0
+
+# Pas de modèle de repli en duo : chaque panne coupe le service, on mesure le temps de retour (< 10 min).
+[[profils.spark.pannes]]
+nom = "vllm-redemarrage"
+role = "code-agent"
+consigne = "Redémarrage de vLLM sur le Spark 1 (la tête attend le Spark 2 puis recharge le modèle, ≈ 8 min)."
+commande = "docker compose restart vllm"
+
+[[profils.spark.pannes]]
+nom = "spark2-ray-worker"
+role = "code-agent"
+consigne = "Redémarrage du ray-worker du Spark 2 : vLLM perd sa moitié du modèle, plante et redémarre seul."
+commande = "ssh -o BatchMode=yes admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose restart ray-worker'"
+
+[[profils.spark.pannes]]
+nom = "cable-qsfp"
+role = "code-agent"
+consigne = "Débranche le câble QSFP entre les deux Spark pendant 60 s, puis rebranche-le."
+
+[[profils.spark.pannes]]
+nom = "spark2-redemarrage"
+role = "code-agent"
+consigne = "Redémarre le Spark 2 (sudo reboot), puis relance son ray-worker si besoin (SPARK-DUO.md, section 6)."
+
+[[profils.spark.pannes]]
+nom = "litellm-redemarrage"
+role = "code-agent"
+consigne = "Redémarrage de Postgres et LiteLLM sur le Spark 1. Aucune clé ne doit être perdue."
+commande = "docker compose restart postgres litellm"
+
+# OpenCode tourne sur un poste configuré vers le Spark (installer-opencode.sh) : lancer cette phase depuis le poste.
+[profils.spark.qualite]
+taches = "bench/donnees/taches"
+commande_agent = ["opencode", "run", "--auto"]
+modele_agent = ""
+role_vision = "code-agent"  # le profil Nemotron 3.5 Super VL lit les images ; vider avec un modèle texte seul
+questions_vision = "bench/donnees/questions_vision.jsonl"
