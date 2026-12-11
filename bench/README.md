@@ -170,7 +170,7 @@ TEI et le reranker n'ont pas de port publié, ni sur le PC de test ni sur le Spa
 docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag
 ```
 
-Les questions du rappel@5 sont dans [donnees/questions_rag.jsonl](donnees/questions_rag.jsonl). Les exemples portent sur la norme fictive du dépôt ; il faut les remplacer par une trentaine de questions dont la réponse se trouve sur une page connue de vos datasheets.
+Les questions du rappel@5 sont dans [donnees/questions_rag.jsonl](donnees/questions_rag.jsonl) : 28 questions en français sur la GlobalPlatform Card Specification v2.3.1 (Public Release), le seul document de `docs-internes` publié en accès libre ; les normes ISO/IEC 7816 et 14443, sous licence, et les supports internes en sont exclus. Chaque ligne donne le fichier attendu (`source`, un bout du nom) et la page du PDF (`page`, un entier, comme dans Qdrant) ; une question compte comme trouvée si l'un des 5 premiers morceaux vient de ce fichier et de cette page. `reponse` sert à la relecture. Les anciens exemples sur la norme fictive du dépôt sont dans [donnees/questions_rag_exemple.jsonl](donnees/questions_rag_exemple.jsonl), utilisés par les tests.
 
 ### Phase 4 : sondes thermiques
 
