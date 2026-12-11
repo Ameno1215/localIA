@@ -52,6 +52,27 @@ Par défaut, la campagne tourne sans surveillance : la phase 5 ne joue que les p
 - durée de l'endurance, nombre de développeurs virtuels et sondes thermiques de chaque nœud pour la phase 4 ;
 - pannes de l'essai rapide.
 
+### Protocole de référence : comparer deux architectures
+
+Pour comparer le duo actuel et le setup avec serveur annexe, chaque campagne doit partir du même état et produire des chiffres stables. La campagne normale ne le garantit pas, pour deux raisons constatées le 10/12/2026 sur le duo :
+
+1. **Le démarrage de vLLM a deux modes.** Avec exactement la même config, un client seul génère à environ 30 tok/s après certains démarrages, à environ 24 tok/s après d'autres (sur 6 démarrages : 2 rapides, 4 lents). La cause n'est pas trouvée : ni la mémoire au démarrage, ni les fréquences GPU (2,4 GHz, aucun bridage), ni NCCL (deux moitiés du câble, mêmes canaux), ni les cœurs CPU (épinglage sur les X925 essayé, sans effet). Le mode se fixe au démarrage et ne change pas ensuite.
+2. **Les paliers de 3 minutes sont trop courts en charge.** À 8 ou 16 clients avec des prompts de 32K ou 64K, il ne se termine que 4 à 24 requêtes par palier. Le p95 dépend alors d'une ou deux requêtes et de leur ordre d'arrivée : la même config mesurée deux fois a donné 40 ou 61 tok/s de débit total à 32K × 8 clients, soit ±30 % ou plus.
+
+Le protocole `reference` corrige les deux :
+
+```bash
+python3 -m bench campagne --protocole reference --phases 0-3,6
+```
+
+- **Sonde de démarrage** avant la phase 1 (`python3 -m bench demarrage`, aussi utilisable seule) : 3 min avec 1 client, prompt de 32K en mode `prefixe`, la 1re requête étant écartée. La vitesse retenue est le p95 (la requête la plus lente) : en mode rapide, toutes les requêtes tournent à ~30 tok/s ; en mode lent, une partie seulement ralentit, si bien que la médiane peut rester à 27-30 tok/s alors que le p95 tombe à 22-26. Sous 28 tok/s au p95, vLLM est relancé (ray-worker du Spark 2 puis vLLM du Spark 1, `--force-recreate`, ~10 min) et la sonde refaite, 2 fois au plus. S'il est encore lent, la campagne continue, mais le bilan affiche ⚠ et `campagne-*.json` le note (`sonde_demarrage`) : ces résultats ne sont pas comparables à ceux d'un démarrage rapide. 32K plutôt que 4K, parce qu'à 4K les deux modes se séparent moins nettement.
+- **Phase 1 resserrée, paliers longs** : 10 min par palier au lieu de 3 ; en mode `prefixe`, 1, 4, 8 et 16 clients (au lieu de 1, 2, 4, 6, 8, 12, 16) à 4K, 32K et 64K ; en mode `froid`, 1 client seulement aux trois longueurs, pour garder le TTFT de lecture d'un gros prompt neuf. Environ 3 fois plus de requêtes par palier ; en contrepartie, le genou est situé moins finement (« entre 4 et 8 » plutôt que « à 6 »).
+- **Le reste ne change pas** : phase 2 (paliers de 15 min déjà), phases 0, 3 et 6, réglages de vLLM.
+
+Durée sur le duo : phase 0 ≈ 25 min (relance de vLLM comprise), sonde 3 à 30 min selon les relances, phase 1 ≈ 2 h 30, phase 2 ≈ 1 h, phase 3 ≈ 5 min, phase 6 ≈ 15 min, soit **environ 4 h 30 à 5 h**. Pour mesurer l'écart entre deux campagnes, la jouer deux fois (deux nuits, ou une nuit et une journée).
+
+Le protocole est décrit dans `[profils.spark.campagne.protocoles.reference]` (options ajoutées à chaque phase), la sonde dans `[profils.spark.demarrage]` et la relance de vLLM dans `relance_vllm`. Un autre protocole s'ajoute de la même façon. La phase 1 accepte aussi `--niveaux-froid` seule, par exemple `python3 -m bench capacite --niveaux 1,4,8,16 --niveaux-froid 1 --duree 600`.
+
 ## Les phases
 
 | Phase | Commande | Durée (Spark) | Ce qui est mesuré |
@@ -65,6 +86,7 @@ Par défaut, la campagne tourne sans surveillance : la phase 5 ne joue que les p
 | 6 Limites | `python3 -m bench limites` | ½ j | Prompt trop long, clé gourmande (429), `max_tokens` absent, appels d'outils mal formés |
 | 7 Qualité | `python3 -m bench qualite [--vision]` | 2–3 j | Tickets internes résolus par OpenCode, contrôles C, questions vision |
 | 0 à 6 | `python3 -m bench campagne` | ≈ 15 h | Toutes les phases à la suite, puis le rapport (voir plus haut) |
+| — | `python3 -m bench demarrage` | 3 min | Sonde de démarrage : vLLM est-il en mode rapide ou lent ? (voir plus haut) |
 | — | `python3 -m bench rapport` | — | Tableau go / no-go à partir du dernier résultat de chaque phase |
 | — | `python3 -m bench journaux` | — | Copie des journaux de la dernière heure (voir plus bas) |
 

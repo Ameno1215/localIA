@@ -2,6 +2,7 @@
 
 Commandes (dans l'ordre du plan de test) :
   calibrer   mesure le ratio mots → tokens du modèle (à faire une fois par modèle)
+  demarrage  sonde de démarrage : vLLM est-il parti en mode rapide ou lent ? (1 client, 3 min)
   capacite   phase 1 : montée en charge de chaque modèle, en direct sur vLLM
   charge     phase 2 : charge mixte réaliste à travers LiteLLM (et phase 4 avec --endurance)
   rag        phase 3 : latences embeddings / rerank / recherche et rappel@5
@@ -26,6 +27,7 @@ from bench.commun import charger_config
 
 COMMANDES = {
     "calibrer": "bench.calibrer",
+    "demarrage": "bench.demarrage",
     "capacite": "bench.capacite",
     "charge": "bench.charge",
     "rag": "bench.rag",
