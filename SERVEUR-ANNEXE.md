@@ -121,7 +121,7 @@ Le compte du serveur doit appartenir au groupe `docker` (l'évaluation lance `do
 # Serveur
 sudo mkdir -p /home/admin/data/ws && sudo chown admin: /home/admin/data/ws
 cd /home/admin/data/ws
-git clone -b spark-duo https://github.com/Ameno1215/localIA.git ia-locale-annexe
+git clone -b spark-duo https://github.com/Ameno1215/localIA.git ia-locale-annexe   # feat/annex-server tant que la PR #27 n'est pas fusionnée
 cd ia-locale-annexe
 ```
 
@@ -361,3 +361,78 @@ sudo ufw allow from 172.16.0.0/12 to any port 8000 proto tcp
 | Qdrant ne démarre pas, ou collections vides après la copie | Le format de stockage n'est pas garanti entre ARM et x86. Normes : `docker compose exec mcp-docs python ingest.py --reset`. Documents déposés dans Open WebUI : réglages admin → Documents → « Reindex Knowledge Base Vectors » |
 | Panneau web (port 7000) vide sur le Spark 1 | Normal : il ne voit plus que vLLM et les exporteurs. Le lancer sur le serveur (`./scripts/panneau.sh`, tunnel SSH vers son port 7000) |
 | `pg_restore` : erreurs « already exists » | LiteLLM a démarré avant la restauration et a créé ses tables : `docker compose down`, vider `WS_DIR/postgres` du serveur, refaire 7.3 |
+
+## 13. Tester l'architecture et la comparer à la référence du 10/12
+
+La référence est la campagne du duo du 10/12/2026 (toute la pile sur le Spark 1) : réglages dans
+`config/references/duo-20261210.env`, résultats archivés sur le Spark 1 dans `/data/ws/reference-duo-20261210/`.
+On rejoue **la même campagne** (`--protocole reference`, phases 1 à 3 et 6) depuis le serveur, avec le profil de banc
+`serveur` de `bench/config.toml` : mêmes paliers et mêmes seuils que le profil `spark`, vLLM joint par le réseau de
+l'équipe, TEI sur CPU, journaux des Spark relevés par ssh. Trois essais, un seul changement à la fois :
+
+| Essai | Pile | Réglages vLLM | Ce qu'il mesure |
+|---|---|---|---|
+| A | tout sur le Spark 1 | référence du 10/12 | déjà fait |
+| B | serveur annexe | **identiques à A** (`VLLM_GPU_UTIL_FIXE=0.68`, `--kv-cache-memory` 12 Gio) | le coût du réseau et du RAG sur CPU |
+| C | serveur annexe | cache KV agrandi (13.3) | le gain de la mémoire libérée |
+
+### 13.1 Le serveur seul (rien ne change sur les Spark)
+
+À faire pendant que les Spark servent ou sont en réglage.
+
+1. Sections 1, 2 et 6. Pour un essai à blanc, un `.env` neuf suffit (secrets générés) ; celui du Spark 1 ne sert qu'à la bascule.
+2. `docker compose up -d`, puis `docker compose ps` : tout est `healthy`. Open WebUI répond sur `https://<serveur>:8443` ;
+   les questions au modèle échouent (le serveur ne joint pas encore vLLM), c'est normal.
+3. Mettre dans `WS_DIR/docs-internes` les mêmes documents que sur le Spark 1 (dont la spécification GlobalPlatform :
+   les questions du rappel@5 portent dessus), puis indexer : `docker compose exec mcp-docs python ingest.py --reset`.
+   Noter la durée : sur CPU, elle est bien plus longue que sur le Spark.
+4. **Phase 3 (RAG) sur le serveur**, sans vLLM :
+   ```bash
+   docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag --profil serveur
+   ```
+   Comparer au JSON de la phase 3 de la référence : latences d'embedding, de rerank (objectif p95 < 500 ms à
+   50 candidats) et de Qdrant, rappel@5. C'est le seul poste qui doit se dégrader. S'il est loin de l'objectif :
+   section 8 (`TEI_THREADS`, `RAG_CANDIDATS`, petit GPU), et le savoir **avant** la bascule.
+
+### 13.2 Essai B : même vLLM, pile sur le serveur
+
+Après la fin des réglages sur les Spark, dans un créneau où personne ne s'en sert.
+
+1. Sections 4, 5 et 7.1 à 7.4, en gardant `VLLM_GPU_UTIL_FIXE=0.68` et le profil `qwen3.8-flash-next-nvfp4-duo`
+   (le même qu'en A).
+2. Autoriser la clé ssh **du serveur** sur les deux comptes des Spark (le banc relance vLLM et relève les journaux par
+   ssh, sur le réseau de l'équipe) :
+   ```bash
+   # Serveur
+   ssh-copy-id admin_spark4c7c@192.168.8.106 && ssh-copy-id admin_spark19e5@192.168.8.194
+   ```
+3. Vérifications de la section 7.5, puis même commit des deux côtés : `git log --oneline -1` sur le serveur et sur
+   le Spark 1 (la campagne le note aussi, journaux `version` et `spark1-version`).
+4. Comme pour A : redémarrer les deux Spark, relancer le duo, puis sur le serveur, dans `tmux` :
+   ```bash
+   python3 -m bench campagne --profil serveur --protocole reference --phases 1-3,6
+   ```
+   La phase 0 (câble) ne dépend pas du serveur : inutile de la rejouer. Si la sonde de démarrage reste lente après
+   les relances (⚠ dans le bilan), l'essai n'est pas comparable : le refaire.
+
+Attendu : phase 1 et phase 2 au niveau de A (le réseau ajoute moins d'une milliseconde par requête), phase 3 plus lente.
+
+### 13.3 Essai C : plus de cache KV
+
+Le profil de référence fixe le cache KV à 12 Gio avec `--kv-cache-memory 12884901888` : tant que cette option est là,
+monter `VLLM_GPU_UTIL_FIXE` ne grandit pas le cache. Pour profiter de la mémoire libérée, augmenter `--kv-cache-memory`
+dans le profil (par paliers, par exemple 24 puis 32 Gio), en vérifiant avant chaque palier la mémoire libre des deux
+Spark (section 7.5) et, au démarrage, la ligne `KV cache` de vLLM. Puis rejouer la campagne comme en 13.2.
+
+Attendu : moins de préemptions et un meilleur genou à 16 clients en 64K (phase 1) et à 30–45 développeurs (phase 2).
+
+### 13.4 Comparer
+
+- `python3 -m bench rapport --profil serveur` donne le go / no-go de B (puis de C), à mettre à côté de celui de A
+  (archivé sur le Spark 1).
+- Chiffres à reprendre de A : à 32K en mode cache, 1 client 32,4 tok/s et TTFT p95 0,8 s ; 8 clients 113 tok/s
+  cumulés et TTFT p95 2,5 s.
+- Écart de mesure : la même config rejouée varie de plusieurs pour cent (bench/README.md, protocole de référence).
+  Un écart B − A de cet ordre n'est pas un effet du serveur ; jouer B deux fois si la différence compte.
+- Garder la config de chaque essai comme pour A : copie du `.env` du serveur et du Spark 1 sans les secrets dans
+  `config/references/` (par exemple `annexe-<date>.env`). Les résultats restent hors du dépôt (il est public).
