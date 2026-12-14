@@ -1,0 +1,68 @@
+{
+  "id_execution": "2026-11-13_1752_qwen3.8-flash-next-nvfp4-duo",
+  "date": "2026-11-13_1752",
+  "preset": "rapide",
+  "profil": "qwen3.8-flash-next-nvfp4-duo",
+  "config": "6c2d01a6",
+  "jeux": "6d73f235",
+  "commit": "a35ea56",
+  "hote": "spark-4c7c",
+  "note": "",
+  "installation": {
+    "profil": "qwen3.8-flash-next-nvfp4-duo",
+    "mode": "duo",
+    "modele_servi": "/models/Qwen3.8-Flash-Next-NVFP4",
+    "vllm_image": "eugr/spark-vllm:nightly-20261015",
+    "contexte": 262144,
+    "gpu_util": "0.68",
+    "max_seqs": "8",
+    "spec_args": "",
+    "extra_args": "--trust-remote-code --quantization modelopt --enable-expert-parallel --enable-chunked-prefill --max-num-batched-tokens 8192 --mamba-ssm-cache-dtype bfloat16 --enable-prefix-caching --reasoning-parser qwen3",
+    "lora": "",
+    "env_vllm": "",
+    "raisonnement": true,
+    "max_tokens": 16384,
+    "voie": "vllm",
+    "rag": {
+      "RAG_BACKEND": "vllm",
+      "EMBED_URL": "http://tei-embed",
+      "RERANK_URL": "http://tei-rerank",
+      "COLLECTION": "docs_internes"
+    }
+  },
+  "familles": {
+    "rag": {
+      "statut": "vide",
+      "duree_s": 0
+    },
+    "charge": {
+      "statut": "ok",
+      "duree_s": 843
+    }
+  },
+  "scores": {
+    "charge_chat_c1:ttft_p50_ms": 823.1,
+    "charge_chat_c1:ttft_p95_ms": 1732.6,
+    "charge_chat_c1:tpot_p50_ms": 32.2,
+    "charge_chat_c1:itl_p95_ms": 42.9,
+    "charge_chat_c1:debit_sortie_tok_s": 28.0,
+    "charge_chat_c1:goodput_req_s": 0.1,
+    "charge_chat_c1:echecs": 0,
+    "charge_chat_c8:ttft_p50_ms": 1762.8,
+    "charge_chat_c8:ttft_p95_ms": 3827.5,
+    "charge_chat_c8:tpot_p50_ms": 63.0,
+    "charge_chat_c8:itl_p95_ms": 73.1,
+    "charge_chat_c8:debit_sortie_tok_s": 118.1,
+    "charge_chat_c8:goodput_req_s": 0.1,
+    "charge_chat_c8:echecs": 0,
+    "charge_chat:concurrence_tenue": 1,
+    "charge_agent_c4:ttft_p50_ms": 43417.9,
+    "charge_agent_c4:ttft_p95_ms": 80084.4,
+    "charge_agent_c4:tpot_p50_ms": 98.8,
+    "charge_agent_c4:itl_p95_ms": 63.4,
+    "charge_agent_c4:debit_sortie_tok_s": 26.2,
+    "charge_agent_c4:goodput_req_s": 0.0,
+    "charge_agent_c4:echecs": 0,
+    "charge_agent:concurrence_tenue": 0
+  }
+}

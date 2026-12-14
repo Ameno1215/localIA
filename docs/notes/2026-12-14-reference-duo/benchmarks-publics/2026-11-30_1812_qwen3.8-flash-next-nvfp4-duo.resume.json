@@ -1,0 +1,57 @@
+{
+  "id_execution": "2026-11-30_1812_qwen3.8-flash-next-nvfp4-duo",
+  "date": "2026-11-30_1812",
+  "preset": "complet",
+  "profil": "qwen3.8-flash-next-nvfp4-duo",
+  "config": "850cda51",
+  "jeux": "416c0028",
+  "commit": "4251614",
+  "hote": "spark-4c7c",
+  "note": "complet, 131k, 2e essai",
+  "installation": {
+    "profil": "qwen3.8-flash-next-nvfp4-duo",
+    "mode": "duo",
+    "modele_servi": "/models/Qwen3.8-Flash-Next-NVFP4",
+    "vllm_image": "eugr/spark-vllm:nightly-20261015",
+    "contexte": 262144,
+    "gpu_util": "0.68",
+    "max_seqs": "8",
+    "spec_args": "",
+    "extra_args": "--trust-remote-code --quantization modelopt --enable-expert-parallel --enable-chunked-prefill --max-num-batched-tokens 8192 --mamba-ssm-cache-dtype bfloat16 --enable-prefix-caching --reasoning-parser qwen3",
+    "lora": "",
+    "env_vllm": "",
+    "raisonnement": true,
+    "max_tokens": 131072,
+    "voie": "vllm",
+    "rag": {
+      "RAG_BACKEND": "vllm",
+      "EMBED_URL": "http://tei-embed",
+      "RERANK_URL": "http://tei-rerank",
+      "COLLECTION": "docs_internes"
+    }
+  },
+  "familles": {
+    "connaissances": {
+      "statut": "ok",
+      "duree_s": 60308
+    }
+  },
+  "scores": {
+    "mmlu_pro_biology:exact_match": 95.0,
+    "mmlu_pro_business:exact_match": 87.0,
+    "mmlu_pro_chemistry:exact_match": 94.0,
+    "mmlu_pro_computer_science:exact_match": 88.0,
+    "mmlu_pro_economics:exact_match": 93.0,
+    "mmlu_pro_engineering:exact_match": 83.0,
+    "mmlu_pro_health:exact_match": 80.0,
+    "mmlu_pro_history:exact_match": 75.0,
+    "mmlu_pro_law:exact_match": 74.0,
+    "mmlu_pro_math:exact_match": 94.0,
+    "mmlu_pro_other:exact_match": 78.0,
+    "mmlu_pro_philosophy:exact_match": 84.0,
+    "mmlu_pro_physics:exact_match": 96.0,
+    "mmlu_pro_psychology:exact_match": 85.0,
+    "gpqa_diamond_cot_zeroshot:exact_match": 81.0,
+    "mmlu_pro:exact_match": 86.1
+  }
+}
