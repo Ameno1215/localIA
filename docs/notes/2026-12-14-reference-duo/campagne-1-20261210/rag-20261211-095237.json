@@ -1,0 +1,245 @@
+{
+  "phase": "rag",
+  "profil": "spark",
+  "date": "2026-12-11 09:52:37",
+  "backend": "vllm",
+  "latences": {
+    "embeddings": [
+      {
+        "concurrence": 1,
+        "p50_ms": 10.1,
+        "p95_ms": 11.7,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      },
+      {
+        "concurrence": 4,
+        "p50_ms": 15.0,
+        "p95_ms": 43.5,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      },
+      {
+        "concurrence": 8,
+        "p50_ms": 27.1,
+        "p95_ms": 44.3,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      },
+      {
+        "concurrence": 32,
+        "p50_ms": 61.8,
+        "p95_ms": 72.1,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      }
+    ],
+    "rerank": [
+      {
+        "concurrence": 1,
+        "p50_ms": 91.8,
+        "p95_ms": 113.9,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      },
+      {
+        "concurrence": 4,
+        "p50_ms": 286.2,
+        "p95_ms": 299.7,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      },
+      {
+        "concurrence": 8,
+        "p50_ms": 486.4,
+        "p95_ms": 585.7,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      },
+      {
+        "concurrence": 32,
+        "p50_ms": 1996.9,
+        "p95_ms": 2124.0,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      }
+    ],
+    "recherche": [
+      {
+        "concurrence": 1,
+        "p50_ms": 2.1,
+        "p95_ms": 2.8,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      },
+      {
+        "concurrence": 4,
+        "p50_ms": 4.5,
+        "p95_ms": 6.4,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      },
+      {
+        "concurrence": 8,
+        "p50_ms": 7.8,
+        "p95_ms": 12.2,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      },
+      {
+        "concurrence": 32,
+        "p50_ms": 24.9,
+        "p95_ms": 45.0,
+        "erreurs": 0,
+        "exemples_erreurs": []
+      }
+    ]
+  },
+  "rappel": {
+    "questions": 28,
+    "rappel5_avec_reranker": 0.929,
+    "rappel5_sans_reranker": 0.821,
+    "details": [
+      {
+        "question": "Quels sont les états du cycle de vie d'une carte GlobalPlatform ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quels états de la carte servent avant l'émission, et lesquels après ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Peut-on revenir de l'état INITIALIZED à OP_READY ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quel est l'état de fonctionnement normal d'une carte une fois émise ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quelle application reste sélectionnable quand la carte est verrouillée (CARD_LOCKED) ?",
+        "avec_reranker": false,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quel est le numéro du privilège Card Lock et celui du privilège Card Terminate ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quel privilège permet à une application de supprimer n'importe quel contenu de la carte ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "À qui le privilège Card Reset est-il attribué par défaut, et combien d'applications peuvent l'avoir en même temps ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quel privilège permet à une application de s'activer elle-même sur l'interface sans contact ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Comment sélectionner l'Issuer Security Domain avec la commande SELECT ?",
+        "avec_reranker": true,
+        "sans_reranker": false
+      },
+      {
+        "question": "Qu'est-ce qui différencie l'initiation explicite d'un Secure Channel de l'initiation implicite ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Qu'arrive-t-il aux clés de session quand une session Secure Channel se termine ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Dans le niveau de sécurité courant d'un Secure Channel, que signifie le bit b1 ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quel identifiant de protocole correspond à SCP03 et quelle cryptographie utilise-t-il ?",
+        "avec_reranker": true,
+        "sans_reranker": false
+      },
+      {
+        "question": "Quelle plage d'identifiants de Secure Channel Protocol est réservée à un usage propriétaire ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Comment est codé l'état SELECTABLE d'une application dans le cycle de vie ?",
+        "avec_reranker": true,
+        "sans_reranker": false
+      },
+      {
+        "question": "Que signifie le mot d'état 6982 renvoyé par une commande GlobalPlatform ?",
+        "avec_reranker": true,
+        "sans_reranker": false
+      },
+      {
+        "question": "Dans l'octet de classe, quel bit distingue une commande GlobalPlatform d'une commande ISO/IEC 7816 ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quel est le code INS de la commande DELETE ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Avec GET STATUS, quelle valeur de P1 demande uniquement l'Issuer Security Domain ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quel est le code INS de la commande INSTALL et à qui est-elle adressée ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Dans la commande INSTALL, que signifient les valeurs 01 et 03 de P2 ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Comment sont numérotés les blocs envoyés par la commande LOAD ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Comment ouvrir un nouveau canal logique supplémentaire, et peut-on fermer le canal de base ?",
+        "avec_reranker": false,
+        "sans_reranker": false
+      },
+      {
+        "question": "À quoi sert la commande SET STATUS ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Quels événements mettent fin à une session de personnalisation par STORE DATA ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Comment calcule-t-on la valeur de contrôle (KCV) d'une clé AES ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      },
+      {
+        "question": "Combien de canaux logiques supplémentaires SCP02 gère-t-il, et ce protocole est-il encore recommandé ?",
+        "avec_reranker": true,
+        "sans_reranker": true
+      }
+    ]
+  }
+}

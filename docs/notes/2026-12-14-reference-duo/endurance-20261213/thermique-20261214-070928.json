@@ -1,0 +1,32 @@
+{
+  "phase": "thermique",
+  "profil": "spark",
+  "date": "2026-12-14 07:09:28",
+  "noeuds": [
+    {
+      "fichier": "sonde-spark1-20261213-230723.csv",
+      "hote": "spark-4c7c",
+      "releves": 2883,
+      "duree_h": 8.03,
+      "freq_min_sous_charge_mhz": 2457.0,
+      "acpi_max_c": 90.9,
+      "mem_dispo_min_go": 11.1,
+      "hausse_swap_go": 0.0,
+      "trous_s": [],
+      "reussi": false
+    },
+    {
+      "fichier": "sonde-spark2-20261213-230723.csv",
+      "hote": "spark-19e5",
+      "releves": 2882,
+      "duree_h": 8.03,
+      "freq_min_sous_charge_mhz": 2398.0,
+      "acpi_max_c": 81.1,
+      "mem_dispo_min_go": 21.36,
+      "hausse_swap_go": 0.0,
+      "trous_s": [],
+      "reussi": true
+    }
+  ],
+  "reussi": false
+}

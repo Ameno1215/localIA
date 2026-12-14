@@ -6,4 +6,4 @@ Nom de fichier : `AAAA-MM-JJ-sujet.md` (par exemple `2026-11-16-essai-qwen-duo.m
 
 | Date | Note |
 |---|---|
-| | _(aucune pour l'instant)_ |
+| 2026-12-14 | [Référence du duo Spark](2026-12-14-reference-duo.md) : réseau, deux campagnes de référence, endurance 8 h, benchmarks publics (résultats bruts dans [2026-12-14-reference-duo/](2026-12-14-reference-duo/)) |

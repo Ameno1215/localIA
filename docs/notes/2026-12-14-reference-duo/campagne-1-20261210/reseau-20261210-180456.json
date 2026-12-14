@@ -1,0 +1,73 @@
+{
+  "phase": "reseau",
+  "date": "2026-12-10 18:04:56",
+  "paires": [
+    {
+      "a": "192.168.100.10",
+      "b": "192.168.100.11",
+      "gbits": 108.97
+    }
+  ],
+  "nccl_bus_go_s": {
+    "2": [
+      22.9,
+      23.03,
+      22.91
+    ]
+  },
+  "ecart_max": 0.0056,
+  "pertes": {
+    "192.168.100.10": 0,
+    "192.168.100.11": 0
+  },
+  "pauses": {
+    "192.168.100.10": 4297,
+    "192.168.100.11": 4315
+  },
+  "seuils": {
+    "ib_min_gbits": 80.0,
+    "nccl_min_go_s": 10.0
+  },
+  "transports_nccl": [
+    "NET/IB"
+  ],
+  "nccl_latence_8o_us": {
+    "2": [
+      32.11,
+      22.85,
+      23.24
+    ]
+  },
+  "sondes": {
+    "192.168.100.10": {
+      "horodatage": 1796922255.5,
+      "hote": "spark-4c7c",
+      "freq_sm_mhz": 2405.0,
+      "puissance_w": 10.61,
+      "temp_gpu_c": 47.0,
+      "acpi_max_c": 48.8,
+      "mem_dispo_go": 101.58,
+      "swap_utilise_go": 0.8,
+      "charge1": 2.06
+    },
+    "192.168.100.11": {
+      "horodatage": 1796922256.0,
+      "hote": "spark-19e5",
+      "freq_sm_mhz": 208.0,
+      "puissance_w": 4.93,
+      "temp_gpu_c": 45.0,
+      "acpi_max_c": 47.8,
+      "mem_dispo_go": 115.51,
+      "swap_utilise_go": 0.0,
+      "charge1": 1.93
+    }
+  },
+  "controles": {
+    "nccl_stable": true,
+    "nccl_debit": true,
+    "ib_debit": true,
+    "zero_perte": true,
+    "nccl_rdma": true
+  },
+  "reussi": true
+}

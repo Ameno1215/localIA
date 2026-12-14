@@ -1,0 +1,45 @@
+{
+  "id_execution": "2026-12-12_0138_qwen3.8-flash-next-nvfp4-duo",
+  "date": "2026-12-12_0138",
+  "preset": "complet",
+  "profil": "qwen3.8-flash-next-nvfp4-duo",
+  "config": "3c6b86e2",
+  "jeux": "416c0028",
+  "commit": "354817f",
+  "hote": "spark-4c7c",
+  "note": "week-end 11/12, famille code ; résumé reconstitué à partir des score.json",
+  "installation": {
+    "profil": "qwen3.8-flash-next-nvfp4-duo",
+    "mode": "duo",
+    "modele_servi": "/models/Qwen3.8-Flash-Next-NVFP4",
+    "vllm_image": "eugr/spark-vllm:nightly-20261015",
+    "contexte": 262144,
+    "gpu_util": "0.68",
+    "max_seqs": "16",
+    "spec_args": "",
+    "extra_args": "--trust-remote-code --quantization modelopt --enable-expert-parallel --enable-chunked-prefill --max-num-batched-tokens 8192 --mamba-ssm-cache-dtype bfloat16 --enable-prefix-caching --reasoning-parser qwen3 --kv-cache-memory 12884901888",
+    "lora": "",
+    "env_vllm": "",
+    "raisonnement": true,
+    "max_tokens": 131072,
+    "voie": "vllm",
+    "rag": {
+      "RAG_BACKEND": "vllm",
+      "EMBED_URL": "http://tei-embed",
+      "RERANK_URL": "http://tei-rerank",
+      "COLLECTION": "docs_internes"
+    }
+  },
+  "familles": {
+    "code": {
+      "statut": "ok (résumé reconstitué le 13/12 : script coupé par le délai de la file, conteneur allé au bout)",
+      "duree_s": null
+    }
+  },
+  "scores": {
+    "humaneval:pass@1": 93.9,
+    "humaneval+:pass@1": 92.1,
+    "mbpp:pass@1": 95.5,
+    "mbpp+:pass@1": 82.8
+  }
+}
