@@ -6,4 +6,4 @@ Nom de fichier : `AAAA-MM-JJ-sujet.md` (par exemple `2026-11-16-essai-qwen-duo.m
 
 | Date | Note |
 |---|---|
-| | _(aucune pour l'instant)_ |
+| 2026-12-14 | [Journal : diagnostic réseau et réglage de vLLM du duo](2026-12-14-journal-reglage-duo.md) (campagnes de référence, bancs publics, endurance) |
