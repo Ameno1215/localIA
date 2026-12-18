@@ -1,30 +1,30 @@
-# Décisions
+# Decisions
 
-Un choix tranché par page, avec le contexte et le pourquoi : dans six mois, on saura pourquoi on a fait comme ça. Une décision ne se réécrit pas ; si elle change, on en écrit une nouvelle qui la remplace et on passe l'ancienne en « remplacée par 00XX ».
+One settled choice per page, with the context and the reason: in six months we will know why we did it this way. A decision is not rewritten; if it changes, we write a new one that replaces it and mark the old one "superseded by 00XX".
 
-Nom de fichier : `00XX-sujet.md`, numéro suivant le dernier.
+File name: `00XX-topic.md`, numbered after the last one.
 
-| N° | Décision | Date | Statut |
+| No. | Decision | Date | Status |
 |---|---|---|---|
-| [0001](0001-doc-dans-le-depot.md) | La documentation de travail vit dans le dépôt, en Markdown et Mermaid | 2026-11-16 | acceptée |
+| [0001](0001-doc-dans-le-depot.md) | Working documentation lives in the repository, in Markdown and Mermaid | 2026-11-16 | accepted |
 
-## Modèle de décision
+## Decision template
 
 ```markdown
-# 00XX : titre court de la décision
+# 00XX: short decision title
 
-> **Date** : AAAA-MM-JJ · **Statut** : proposée | acceptée | remplacée par 00YY
+> **Date**: YYYY-MM-DD · **Status**: proposed | accepted | superseded by 00YY
 
-## Contexte
-Le problème, les contraintes.
+## Context
+The problem, the constraints.
 
 ## Options
-1. Option A : pour, contre.
-2. Option B : pour, contre.
+1. Option A: pros, cons.
+2. Option B: pros, cons.
 
-## Décision
-Ce qu'on retient, en une phrase.
+## Decision
+What we keep, in one sentence.
 
-## Conséquences
-Ce que ça change, ce qu'on accepte de perdre.
+## Consequences
+What it changes, what we accept to lose.
 ```

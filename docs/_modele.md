@@ -1,25 +1,25 @@
-# Titre de la page
+# Page title
 
-> **Date** : AAAA-MM-JJ · **Auteur** : prénom · **Statut** : brouillon | en cours | à jour | obsolète
+> **Date**: YYYY-MM-DD · **Author**: first name · **Status**: draft | in progress | up to date | obsolete
 
-## Contexte
+## Context
 
-Pourquoi cette page existe : la question, le constat ou le problème de départ.
+Why this page exists: the starting question, observation or problem.
 
-## Contenu
+## Content
 
-Les notes, l'explication ou la réflexion elle-même. Un schéma si ça aide :
+The notes, the explanation or the reflection itself. Add a diagram if it helps:
 
 ```mermaid
 flowchart LR
-    a[Élément A] --> b[Élément B]
+    a[Element A] --> b[Element B]
 ```
 
-## Ce qu'on en retient
+## Takeaways
 
-- Le point principal, en une phrase.
-- La suite : action, question ouverte, ou décision à prendre (lien vers `decisions/` si elle est prise).
+- The main point, in one sentence.
+- What comes next: an action, an open question, or a decision to make (link to `decisions/` once it is made).
 
-## Liens
+## Links
 
-- Issue, PR, page voisine, source externe.
+- Issue, PR, neighbouring page, external source.

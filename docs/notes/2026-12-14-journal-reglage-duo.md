@@ -1,6 +1,6 @@
-> **Date** : 2026-12-14 · **Auteur** : Antonin (rédigé avec Claude) · **Statut** : à jour
+> **Date**: 2026-12-14 · **Author**: Antonin (drafted with Claude) · **Status**: up to date
 >
-> Instantané du journal de travail « Spark duo: network diagnosis and vLLM tuning » (en anglais), exporté le 14/12/2026 pour garder l'historique dans le dépôt. Les résultats bruts de la campagne de référence sont archivés hors dépôt (dépôt public).
+> Snapshot of the working log "Spark duo: network diagnosis and vLLM tuning", exported on 14/12/2026 to keep the history in the repository. The raw results of the reference campaign are archived outside the repository (public repository).
 
 # Spark duo: network diagnosis and vLLM tuning
 
@@ -144,7 +144,7 @@ The bench gets a startup probe and a `--protocole reference` campaign option so 
 - **Why the probe uses p95:** in a slow startup only part of the requests slow down. The median stays near 27–28 tok/s, but p95 drops to 22–26 tok/s (fast startups: 29–30). Checked on the 7 runs of 9–10 Dec; on the vLLM running at 17:40 on 10 Dec it measured 23.1 tok/s and answered "slow".
 - **Why 10-minute levels:** about 3 times more requests per level, so p95 no longer hinges on one or two requests. Trade-off: no 2, 6 or 12-client points, so the knee is located less finely ("between 4 and 8").
 - **Command** (Spark 1): `python3 -m bench campagne --profil spark --protocole reference --phases 0-3,6`; also `python3 -m bench demarrage` runs the probe alone.
-- **Code:** branch `feat/bench-sonde-paliers-longs` (from `bench-tests-charge`), 2 commits, 20 of 20 bench tests pass; documented in `bench/README.md`, section "Protocole de référence".
+- **Code:** branch `feat/bench-sonde-paliers-longs` (from `bench-tests-charge`), 2 commits, 20 of 20 bench tests pass; documented in `bench/README.md`, section "Reference protocol: comparing two architectures".
 
 ## Reference campaign 1 (10 Dec)
 

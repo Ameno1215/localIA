@@ -1,56 +1,58 @@
-# Documentation de travail
+# Working documentation
 
-Ici, on prend des notes, on écrit ses réflexions, on explique comment marche la plateforme et on dessine son architecture. Tout est en Markdown, les schémas en [Mermaid](https://mermaid.js.org/) : GitHub les affiche directement, et ils restent du texte que l'on modifie comme le reste.
+This is where we take notes, write down reflections, explain how the platform works and draw its architecture. Everything is Markdown, and diagrams are [Mermaid](https://mermaid.js.org/): GitHub renders them directly, and they stay text that you edit like the rest.
 
-Les guides d'installation et d'utilisation restent à la racine du dépôt ([GUIDE.md](../GUIDE.md), [SPARK-DUO.md](../SPARK-DUO.md)…). Ce dossier sert à **penser** la plateforme, pas à la faire tourner.
+Installation and usage guides stay at the root of the repository ([GUIDE.md](../GUIDE.md), [SPARK-DUO.md](../SPARK-DUO.md)…). This folder is for **thinking about** the platform, not for running it.
 
-> ⚠ Ne pas confondre avec `docs-internes/` : ce dossier-là contient les **normes indexées par le RAG**. Rien de ce qui est ici n'y est indexé.
+> ⚠ Do not confuse it with `docs-internes/`: that folder holds the **standards indexed by the RAG**. Nothing here is indexed there.
 
-## Où mettre quoi
+## What goes where
 
-| Dossier | Pour quoi | Exemple |
+| Folder | Purpose | Example |
 |---|---|---|
-| [architecture/](architecture/) | Schémas et explications de ce qui tourne, et comment ça se parle | [Vue d'ensemble de la stack](architecture/vue-ensemble.md), [architecture cible](architecture/cible-serveur-annexe.md) |
-| [notes/](notes/) | Notes au fil de l'eau, datées : essais, mesures, constats | `2026-11-16-essai-qwen-duo.md` |
-| [reflexions/](reflexions/) | Idées et pistes qu'on creuse, pas encore tranchées | `routage-auto-par-difficulte.md` |
-| [decisions/](decisions/) | Choix tranchés, avec le pourquoi (une page par décision, numérotée) | [0001 : la doc vit dans le dépôt](decisions/0001-doc-dans-le-depot.md) |
-| [processus/](processus/) | Comment on fait ce qui revient : étapes, ordre, livrables | [Benchmark et classement des modèles](processus/benchmark-modeles.md) |
+| [architecture/](architecture/) | Diagrams and explanations of what runs and how it talks | [Stack overview](architecture/vue-ensemble.md), [target architecture](architecture/cible-serveur-annexe.md) |
+| [notes/](notes/) | Dated running notes: trials, measurements, observations | `2026-11-16-essai-qwen-duo.md` |
+| [reflexions/](reflexions/) | Ideas and leads we are digging into, not yet settled | `routage-auto-par-difficulte.md` |
+| [decisions/](decisions/) | Settled choices, with the reason (one numbered page per decision) | [0001: docs live in the repository](decisions/0001-doc-dans-le-depot.md) |
+| [processus/](processus/) | How we do what recurs: steps, order, deliverables | [Model benchmark and ranking](processus/benchmark-modeles.md) |
 
-Une réflexion qui aboutit devient une décision ; une décision qui change la stack met à jour un schéma de `architecture/`.
+A reflection that reaches a conclusion becomes a decision; a decision that changes the stack updates a diagram in `architecture/`.
 
-## Ajouter une page
+> File names are kept in French so that existing links keep working; page content is in English.
 
-1. Copier [_modele.md](_modele.md) dans le bon dossier.
-2. Nommer le fichier en minuscules avec des tirets. Pour une note, commencer par la date : `AAAA-MM-JJ-sujet.md`. Pour une décision, par le numéro suivant : `0002-sujet.md`.
-3. Ajouter une ligne dans le `README.md` du dossier.
+## Adding a page
 
-On peut écrire directement depuis GitHub (bouton « Add file » puis « Create new file » dans le dossier), ou dans son éditeur puis faire un commit.
+1. Copy [_modele.md](_modele.md) into the right folder.
+2. Name the file in lowercase with hyphens. For a note, start with the date: `YYYY-MM-DD-topic.md`. For a decision, with the next number: `0002-topic.md`.
+3. Add a line to the folder's `README.md`.
 
-## Les schémas Mermaid en deux minutes
+You can write directly from GitHub ("Add file" then "Create new file" in the folder), or in your editor and then commit.
 
-Un bloc de code marqué `mermaid` devient un schéma :
+## Mermaid diagrams in two minutes
+
+A code block marked `mermaid` becomes a diagram:
 
 ````markdown
 ```mermaid
 flowchart LR
-    poste[Poste] -->|HTTPS| caddy[Caddy]
+    poste[Workstation] -->|HTTPS| caddy[Caddy]
     caddy --> litellm[LiteLLM]
 ```
 ````
 
 ```mermaid
 flowchart LR
-    poste[Poste] -->|HTTPS| caddy[Caddy]
+    poste[Workstation] -->|HTTPS| caddy[Caddy]
     caddy --> litellm[LiteLLM]
 ```
 
-Les types les plus utiles ici :
+The most useful types here:
 
-| Besoin | Type Mermaid |
+| Need | Mermaid type |
 |---|---|
-| Qui parle à qui (services, machines) | `flowchart LR` avec des `subgraph` par machine |
-| Déroulé d'une requête dans le temps | `sequenceDiagram` |
-| États d'un service (arrêté, démarrage, prêt…) | `stateDiagram-v2` |
-| Planning, jalons | `gantt` |
+| Who talks to whom (services, machines) | `flowchart LR` with one `subgraph` per machine |
+| How a request unfolds over time | `sequenceDiagram` |
+| States of a service (stopped, starting, ready…) | `stateDiagram-v2` |
+| Schedule, milestones | `gantt` |
 
-Pour essayer un schéma avant de le committer : [mermaid.live](https://mermaid.live). Si un libellé contient des parenthèses ou des deux-points, le mettre entre guillemets : `a["vLLM (tête Ray)"]`.
+To try a diagram before committing it: [mermaid.live](https://mermaid.live). If a label contains parentheses or colons, put it in quotes: `a["vLLM (Ray head)"]`.

@@ -1,231 +1,233 @@
-# Guide de l'IA locale
+# Local AI guide
 
-Ce guide explique comment fonctionne la plateforme d'IA locale et comment s'en servir au quotidien : coder avec un agent, interroger les normes internes, gérer les accès. Tout tourne sur nos machines, sans envoyer de données sur internet.
+This guide explains how the local AI platform works and how to use it day to day: coding with an agent, querying the internal standards, managing access. Everything runs on our machines, without sending data over the internet.
 
-Aujourd'hui, la plateforme tourne sur un PC de test (RTX 4060, 8 Go de VRAM). Elle est prévue pour passer telle quelle sur le DGX Spark, avec un modèle plus gros. La section 8 décrit ce passage.
+Today, the platform runs on a test PC (RTX 4060, 8 GB of VRAM). It is designed to move as is to the DGX Spark, with a larger model. Section 8 describes this move.
+
+> Note: file, script and folder names (`docs-internes/`, `creer-cle-utilisateur.sh`…), some option names (`--serveur`, `--contexte`…) and some interface labels (the panel's buttons) are in French and are quoted as they are, with a translation where needed.
 
 ---
 
-## 1. Vue d'ensemble
+## 1. Overview
 
-### Le principe
+### The principle
 
-L'agent de code tourne **sur le poste du développeur** : il lit et modifie tes fichiers et lance tes commandes chez toi. Seul le modèle (le « cerveau ») tourne sur le serveur. Entre les deux ne circule que du texte : la demande et la réponse.
+The coding agent runs **on the developer's workstation**: it reads and modifies your files and runs your commands on your side. Only the model (the "brain") runs on the server. Only text travels between the two: the request and the answer.
 
 ```
- Poste développeur                               Serveur (PC de test, puis DGX Spark)
- ┌────────────────────────────────┐              ┌──────────────────────────────────────────┐
- │ OpenCode (terminal)            │   requêtes   │ LiteLLM :4000  clés, quotas, file d'attente│
- │  - lit / écrit TES fichiers    │ ───────────> │   └─> vLLM :8000  modèle "qwen-local" (GPU)│
- │  - lance TES tests, git, etc.  │   (texte)    │                                          │
- │  - montre les diffs, chat      │ ───────────> │ MCP docs-internes :9901  recherche normes │
+ Developer workstation                           Server (test PC, then DGX Spark)
+ ┌────────────────────────────────┐              ┌───────────────────────────────────────────┐
+ │ OpenCode (terminal)            │   requests   │ LiteLLM :4000  keys, quotas, queue        │
+ │  - reads / writes YOUR files   │ ───────────> │   └─> vLLM :8000  model "qwen-local" (GPU)│
+ │  - runs YOUR tests, git, etc.  │   (text)     │                                           │
+ │  - shows diffs, chat           │ ───────────> │ MCP docs-internes :9901  standards search │
  └────────────────────────────────┘              │   └─> Qdrant + bge-m3 + reranker          │
-                                                 │ Open WebUI :3000  chat dans le navigateur │
-                                                 └──────────────────────────────────────────┘
+                                                 │ Open WebUI :3000  chat in the browser     │
+                                                 └───────────────────────────────────────────┘
 ```
 
-### Les briques
+### The building blocks
 
-| Brique | Rôle | Port |
+| Component | Role | Port |
 |---|---|---|
-| **vLLM** | Fait tourner le modèle de langage sur le GPU. Il traite plusieurs requêtes en parallèle et met les autres en file d'attente. | 8000 (local) |
-| **LiteLLM** | Porte d'entrée unique vers les modèles. Il donne une clé API à chaque personne, applique des quotas et enregistre la consommation. | 4000 |
-| **Postgres** | Base de données de LiteLLM : clés, utilisateurs, consommation. | interne |
-| **Qdrant** | Base « vectorielle » : stocke les morceaux de tes documents indexés pour la recherche. | 6333 (local) |
-| **TEI bge-m3** | Transforme un texte en vecteur (embedding), pour trouver les passages qui parlent du même sujet. Tourne sur CPU. | interne |
-| **TEI reranker** | Parmi les passages trouvés, garde ceux qui répondent vraiment à la question. Tourne sur CPU. | interne |
-| **MCP docs-internes** | Serveur d'outils pour les agents. Son outil principal, `rechercher_docs`, cherche dans les normes. | 9901 |
-| **Open WebUI** | Chat dans le navigateur, avec un compte par personne et l'historique des conversations. | 3000 |
-| **OpenCode** | Agent de code dans le terminal, l'équivalent local de Claude Code. **C'est l'outil principal pour coder.** | sur le poste |
-| **Panneau web** | Démarre et arrête les services, affiche leur état et rappelle les commandes. | 7000 (local) |
+| **vLLM** | Runs the language model on the GPU. It processes several requests in parallel and queues the others. | 8000 (local) |
+| **LiteLLM** | Single entry point to the models. It gives each person an API key, applies quotas and records usage. | 4000 |
+| **Postgres** | LiteLLM's database: keys, users, usage. | internal |
+| **Qdrant** | "Vector" database: stores the chunks of your indexed documents for search. | 6333 (local) |
+| **TEI bge-m3** | Turns a text into a vector (embedding), to find passages about the same subject. Runs on CPU. | internal |
+| **TEI reranker** | Among the passages found, keeps those that really answer the question. Runs on CPU. | internal |
+| **MCP docs-internes** | Tool server for the agents. Its main tool, `rechercher_docs`, searches the standards. | 9901 |
+| **Open WebUI** | Chat in the browser, with one account per person and conversation history. | 3000 |
+| **OpenCode** | Coding agent in the terminal, the local equivalent of Claude Code. **It is the main tool for coding.** | on the workstation |
+| **Web panel** | Starts and stops the services, shows their state and recalls the commands. | 7000 (local) |
 
-### Le chemin d'une question sur les normes
+### The path of a question about the standards
 
-1. Tu demandes à l'agent : « Que dit la norme sur les logs ? ».
-2. L'agent appelle l'outil `rechercher_docs`.
-3. bge-m3 trouve les 20 passages les plus proches dans Qdrant.
-4. Le reranker garde les 5 meilleurs.
-5. Le modèle rédige la réponse à partir de ces passages et cite la source (fichier, page).
+1. You ask the agent: "What does the standard say about logs?".
+2. The agent calls the `rechercher_docs` tool.
+3. bge-m3 finds the 20 closest passages in Qdrant.
+4. The reranker keeps the 5 best.
+5. The model writes the answer from those passages and cites the source (file, page).
 
-### Le chemin d'une modification de code
+### The path of a code change
 
-1. Tu demandes à OpenCode : « Ajoute un score au jeu ».
-2. OpenCode lit tes fichiers en local.
-3. Il envoie la demande et le contenu utile au modèle.
-4. Le modèle répond par des actions : modifier tel fichier, lancer telle commande.
-5. OpenCode te montre le diff et attend ton accord.
-6. Il applique la modification sur ton disque et lance les tests chez toi.
+1. You ask OpenCode: "Add a score to the game".
+2. OpenCode reads your files locally.
+3. It sends the request and the useful content to the model.
+4. The model answers with actions: modify such file, run such command.
+5. OpenCode shows you the diff and waits for your approval.
+6. It applies the change on your disk and runs the tests on your side.
 
 ---
 
-## 2. Les modèles
+## 2. The models
 
-| Nom (vu par les clients) | Ce que c'est | Où |
+| Name (as seen by clients) | What it is | Where |
 |---|---|---|
-| `qwen-local` | Le modèle de langage principal : chat, code, appels d'outils. Sur le PC de test, c'est **Qwen3.5-4B** quantifié en AWQ 4 bits, avec 64K tokens de contexte et le raisonnement activé. | vLLM, GPU |
-| `normes` | Le même modèle, plus un adaptateur LoRA entraîné sur les normes. **Pas encore disponible** (voir la section 6). | vLLM, GPU |
-| `bge-m3` | Modèle d'embeddings pour la recherche dans les documents. Il ne sait pas discuter. | TEI, CPU |
-| reranker `bge-reranker-v2-m3` | Trie les passages trouvés par pertinence. Il n'est pas exposé aux clients. | TEI, CPU |
+| `qwen-local` | The main language model: chat, code, tool calls. On the test PC, it is **Qwen3.5-4B** quantized to 4-bit AWQ, with a 64K-token context and reasoning enabled. | vLLM, GPU |
+| `normes` | The same model, plus a LoRA adapter trained on the standards. **Not available yet** (see section 6). | vLLM, GPU |
+| `bge-m3` | Embedding model for document search. It cannot chat. | TEI, CPU |
+| reranker `bge-reranker-v2-m3` | Sorts the passages found by relevance. It is not exposed to clients. | TEI, CPU |
 
-Les clients ne voient que des **noms**. Le vrai modèle derrière `qwen-local` peut changer (un Qwen 4B sur le PC de test, Nemotron 3.5 Super 120B sur le Spark) sans rien modifier chez les utilisateurs. Le nom `qwen-local` est historique : il ne désigne pas forcément un modèle Qwen.
+Clients only see **names**. The real model behind `qwen-local` can change (a Qwen 4B on the test PC, Nemotron 3.5 Super 120B on the Spark) without changing anything for users. The name `qwen-local` is historical: it does not necessarily designate a Qwen model.
 
-### Changer de modèle
+### Changing model
 
-1. Mets les poids dans `models/<dossier>`.
-2. Dans `.env`, règle :
-   - `VLLM_MODEL=<dossier>` ;
-   - `VLLM_MAX_MODEL_LEN`, la taille de contexte ;
-   - `VLLM_TOOL_PARSER`, le format d'appels d'outils de la famille du modèle (`hermes` pour Qwen3-4B, `qwen3_xml` pour Qwen3.6 et 3.8, d'après NVIDIA) ;
-   - `VLLM_EXTRA_ARGS`, les options propres au modèle.
-3. Redémarre vLLM : bouton **Redémarrer** sur la carte `vllm` du panneau, ou `docker compose up -d vllm`.
-4. Vérifie dans les logs qu'il démarre, et note la ligne `GPU KV cache size`.
+1. Put the weights in `models/<folder>`.
+2. In `.env`, set:
+   - `VLLM_MODEL=<folder>`;
+   - `VLLM_MAX_MODEL_LEN`, the context size;
+   - `VLLM_TOOL_PARSER`, the tool-call format of the model's family (`hermes` for Qwen3-4B, `qwen3_xml` for Qwen3.6 and 3.8, per NVIDIA);
+   - `VLLM_EXTRA_ARGS`, the model's own options.
+3. Restart vLLM: **Redémarrer** (Restart) button on the panel's `vllm` card, or `docker compose up -d vllm`.
+4. Check in the logs that it starts, and note the `GPU KV cache size` line.
 
-**Historique sur le PC de test :**
-- **Qwen3-4B-Instruct-2507 FP8 :** 20K de contexte au maximum, et du code souvent cassé en mode agent.
-- **Qwen3.5-4B AWQ :** 64K de contexte, un jeu complet et testé du premier coup. C'est le modèle retenu.
+**History on the test PC:**
+- **Qwen3-4B-Instruct-2507 FP8:** 20K context at most, and often broken code in agent mode.
+- **Qwen3.5-4B AWQ:** 64K context, a complete and tested game on the first try. This is the model kept.
 
-L'ancien modèle reste dans `models/` (13 Go). Tu peux supprimer ses deux dossiers si tu as besoin de place.
+The old model stays in `models/` (13 GB). You can delete its two folders if you need space.
 
-**Sur le Spark**, ne règle pas ces variables à la main : utilise les profils de modèles (section 8, « Tester d'autres modèles »).
+**On the Spark**, do not set these variables by hand: use the model profiles (section 8, "Trying other models").
 
 ---
 
-## 3. Démarrer et arrêter
+## 3. Starting and stopping
 
-### Le panneau web (le plus simple)
+### The web panel (the simplest)
 
-Lance-le, puis ouvre http://localhost:7000 :
+Launch it, then open http://localhost:7000:
 
 ```bash
 ./scripts/panneau.sh
 ```
 
-- **Modes rapides :**
-  - *Tout démarrer* ;
-  - *Mode chat* : modèle et Open WebUI ;
-  - *Mode agent de code* : modèle, RAG et outils ;
-  - *Mode fine-tuning* : libère le GPU ;
-  - *Tout arrêter*.
-- **Une carte par service :** son état, sa RAM et son CPU, et les boutons Démarrer, Arrêter, Redémarrer, Logs et Ouvrir.
-- **Jauges :** l'occupation du GPU et de la RAM.
+- **Quick modes:**
+  - *Tout démarrer* (Start everything);
+  - *Mode chat*: model and Open WebUI;
+  - *Mode agent de code* (coding agent mode): model, RAG and tools;
+  - *Mode fine-tuning*: frees the GPU;
+  - *Tout arrêter* (Stop everything).
+- **One card per service:** its state, its RAM and CPU, and the buttons Démarrer (Start), Arrêter (Stop), Redémarrer (Restart), Logs and Ouvrir (Open).
+- **Gauges:** GPU and RAM usage.
 
-Le panneau n'est accessible que depuis le PC lui-même.
+The panel is only accessible from the PC itself.
 
-### En ligne de commande
+### From the command line
 
-Les commandes se lancent depuis le dossier du projet.
+Commands are run from the project folder.
 
-| Action | Commande |
+| Action | Command |
 |---|---|
-| Tout démarrer | `docker compose up -d` |
-| État des services | `docker compose ps` |
-| Tout arrêter (rien n'est perdu) | `docker compose stop` |
-| Arrêter un seul service | `docker compose stop vllm` |
-| Redémarrer un service | `docker compose restart litellm` |
-| Lire les logs | `docker compose logs -f vllm` |
+| Start everything | `docker compose up -d` |
+| Service status | `docker compose ps` |
+| Stop everything (nothing is lost) | `docker compose stop` |
+| Stop a single service | `docker compose stop vllm` |
+| Restart a service | `docker compose restart litellm` |
+| Read the logs | `docker compose logs -f vllm` |
 
-vLLM met **1 à 2 minutes** à démarrer. Il est prêt quand la carte du panneau affiche « En marche », ou quand `curl -s localhost:8000/health` répond.
+vLLM takes **1 to 2 minutes** to start. It is ready when the panel card shows "En marche" (Running), or when `curl -s localhost:8000/health` answers.
 
-Au redémarrage du PC, les services repartent seuls, sauf ceux que tu avais arrêtés avec `stop`. Le panneau web, lui, est à relancer à la main.
+When the PC restarts, the services come back on their own, except those you stopped with `stop`. The web panel, however, must be relaunched by hand.
 
-**N'utilise pas** `docker compose down -v` : le `-v` efface les comptes, les clés et l'index des documents.
+**Do not use** `docker compose down -v`: the `-v` erases the accounts, the keys and the document index.
 
 ---
 
-## 4. Coder avec l'agent (OpenCode)
+## 4. Coding with the agent (OpenCode)
 
-OpenCode est un agent de code dans le terminal. Il fonctionne comme Claude Code :
-- tu discutes avec lui ;
-- il lit et modifie les fichiers de ton projet ;
-- il lance des commandes (tests, git, ton programme) ;
-- il te montre chaque modification et attend ton accord ;
-- la conversation continue d'une demande à l'autre.
+OpenCode is a coding agent in the terminal. It works like Claude Code:
+- you talk with it;
+- it reads and modifies your project's files;
+- it runs commands (tests, git, your program);
+- it shows you each change and waits for your approval;
+- the conversation continues from one request to the next.
 
-### Installer sur un poste (une fois)
+### Install on a workstation (once)
 
-Prérequis : Node.js 20 ou plus récent (déjà présent sur le PC de test via nvm), et de préférence ripgrep.
+Prerequisites: Node.js 20 or later (already present on the test PC via nvm), and preferably ripgrep.
 
 ```bash
 sudo apt install ripgrep
 ```
 
-1. **Crée ta clé personnelle.** C'est l'admin qui le fait, sur le serveur. La clé ne s'affiche qu'une fois : garde-la.
+1. **Create your personal key.** The admin does it, on the server. The key is shown only once: keep it.
    ```bash
-   ./scripts/creer-cle-utilisateur.sh prenom.nom
+   ./scripts/creer-cle-utilisateur.sh first.last
    ```
-2. **Installe et configure OpenCode.** Le script demande la clé, puis vérifie qu'elle fonctionne.
+2. **Install and configure OpenCode.** The script asks for the key, then checks that it works.
    ```bash
    ./scripts/installer-opencode.sh
    ```
-3. **Ouvre un nouveau terminal**, ou lance `source ~/.bashrc`.
+3. **Open a new terminal**, or run `source ~/.bashrc`.
 
-Le script :
-- installe OpenCode 1.18.33 ;
-- enregistre ta clé dans `~/.config/ia-locale/env` (lisible par toi seul) ;
-- écrit la config `~/.config/opencode/opencode.json`, qui pointe vers le modèle et la recherche dans les normes.
+The script:
+- installs OpenCode 1.18.33;
+- saves your key in `~/.config/ia-locale/env` (readable by you only);
+- writes the config `~/.config/opencode/opencode.json`, which points to the model and to the search in the standards.
 
-Tu peux le relancer à tout moment pour mettre à jour la config.
+You can rerun it at any time to update the config.
 
-### Première session
+### First session
 
-1. **Va dans ton projet**, de préférence un dépôt git propre, sans modification en cours :
+1. **Go to your project**, preferably a clean git repository, with no change in progress:
    ```bash
-   cd mon-projet
+   cd my-project
    ```
-2. **Copie le modèle de consignes**, puis adapte-le (commande de tests, fichiers à ne pas toucher) :
+2. **Copy the instructions template**, then adapt it (test command, files not to touch):
    ```bash
    cp ~/Documents/IA\ locale/clients/AGENTS.md .
    ```
-3. **Lance l'agent :**
+3. **Launch the agent:**
    ```bash
    opencode
    ```
 
-Écris ta demande et valide. Quand l'agent veut modifier un fichier ou lancer une commande, il affiche le diff ou la commande et te demande l'autorisation. Accepte ou refuse, puis enchaîne ta demande suivante dans la même conversation.
+Write your request and confirm. When the agent wants to modify a file or run a command, it shows the diff or the command and asks for permission. Accept or refuse, then continue with your next request in the same conversation.
 
-**Raccourcis utiles dans OpenCode :**
+**Useful shortcuts in OpenCode:**
 
-| Commande | Effet |
+| Command | Effect |
 |---|---|
-| `/undo` | Annule la dernière modification de l'agent |
-| `/redo` | Rétablit ce qui a été annulé |
-| `/new` | Démarre une nouvelle conversation |
-| `/sessions` | Reprend une conversation précédente |
-| `/compact` | Résume la conversation pour libérer du contexte, utile quand elle devient longue |
-| `/models` | Choisit le modèle (`qwen-local`, ou `normes` plus tard) |
-| `Tab` | Bascule entre l'agent *build* (modifie les fichiers) et l'agent *plan* (réfléchit sans rien modifier) |
-| `/exit` | Quitte |
+| `/undo` | Undoes the agent's last change |
+| `/redo` | Restores what was undone |
+| `/new` | Starts a new conversation |
+| `/sessions` | Resumes a previous conversation |
+| `/compact` | Summarizes the conversation to free up context, useful when it gets long |
+| `/models` | Chooses the model (`qwen-local`, or `normes` later) |
+| `Tab` | Switches between the *build* agent (modifies files) and the *plan* agent (thinks without modifying anything) |
+| `/exit` | Quits |
 
-### En une seule commande (sans interface)
+### In a single command (no interface)
 
 ```bash
-opencode run "Ajoute un test pour la fonction verifier"
+opencode run "Add a test for the verifier function"
 ```
 
-- `--continue` (ou `-c`) poursuit la dernière conversation. Exemple : `opencode run -c "Le test échoue, corrige"`.
-- `--auto` autorise automatiquement les modifications et les commandes. **À réserver à un projet de test**, car l'agent ne te demande plus rien.
+- `--continue` (or `-c`) continues the last conversation. Example: `opencode run -c "The test fails, fix it"`.
+- `--auto` automatically allows changes and commands. **Reserve it for a test project**, because the agent no longer asks you anything.
 
-### Bien formuler ses demandes (petit modèle)
+### Phrasing requests well (small model)
 
-Avec un modèle de 4B, la qualité dépend beaucoup de la précision de la demande.
+With a 4B model, quality depends a lot on how precise the request is.
 
-- **Une demande à la fois.** Mieux vaut cinq petites étapes qu'un « fais-moi toute l'application ».
-- **Nomme les fichiers et les fonctions.** Par exemple : « Dans `jeu.py`, la fonction `verifier(proposition, secret)` doit renvoyer `'plus'`, `'moins'` ou `'gagné'` ».
-- **Demande toujours de lancer les tests**, en donnant la commande exacte.
-- **Colle l'erreur exacte** quand quelque chose plante : « Voici l'erreur : … Corrige et relance les tests ».
-- **Vérifie toujours le résultat réel** (`git diff`, les tests, le programme). Un agent peut annoncer « c'est fait » alors que ce n'est pas le cas.
+- **One request at a time.** Five small steps beat one "build me the whole application".
+- **Name the files and functions.** For example: "In `jeu.py`, the function `verifier(proposition, secret)` must return `'plus'`, `'moins'` or `'gagné'`" (the game's "higher", "lower" or "won" results).
+- **Always ask to run the tests**, giving the exact command.
+- **Paste the exact error** when something crashes: "Here is the error: … Fix it and rerun the tests".
+- **Always check the real result** (`git diff`, the tests, the program). An agent can announce "it's done" when it is not.
 
-Exemple réel sur le PC de test (projet `~/projets/jeu-test`) :
-1. **Première demande :** « Crée jeu.py : un jeu où l'ordinateur choisit un nombre entre 1 et 100 et le joueur doit le deviner… Crée test_jeu.py avec 3 tests pytest, puis lance python3 -m pytest -q. » En 30 secondes, il a produit un jeu complet et jouable, et les 3 tests passaient.
-2. **Deuxième demande (`-c`) :** « Si je tape q, le programme plante. Corrige-le et relance les tests. » En 25 secondes, le bug était corrigé et vérifié par l'agent lui-même.
+Real example on the test PC (project `~/projets/jeu-test`):
+1. **First request:** "Create jeu.py: a game where the computer picks a number between 1 and 100 and the player must guess it… Create test_jeu.py with 3 pytest tests, then run python3 -m pytest -q." In 30 seconds, it produced a complete, playable game, and the 3 tests passed.
+2. **Second request (`-c`):** "If I type q, the program crashes. Fix it and rerun the tests." In 25 seconds, the bug was fixed and verified by the agent itself.
 
-### La recherche dans les normes depuis l'agent
+### Searching the standards from the agent
 
-OpenCode a accès à l'outil `rechercher_docs`. Le fichier `AGENTS.md` lui demande de s'en servir dès qu'une question touche une norme. Tu peux aussi le demander explicitement : « Cherche dans nos normes ce qui concerne la journalisation, puis vérifie si `jeu.py` les respecte ».
+OpenCode has access to the `rechercher_docs` tool. The `AGENTS.md` file asks it to use it whenever a question touches a standard. You can also ask for it explicitly: "Search our standards for what concerns logging, then check whether `jeu.py` complies".
 
-Chaque réponse se termine par une section **Sources** : une ligne par extrait cité, avec un lien. Pour un PDF, le lien ouvre le document directement à la bonne page (`…/docs/norme.pdf#page=12`) ; pour les autres formats, il ouvre l'extrait utilisé. Dans le terminal, Ctrl+clic (Cmd+clic sur Mac) sur le lien l'ouvre dans le navigateur.
+Each answer ends with a **Sources** section: one line per cited excerpt, with a link. For a PDF, the link opens the document directly at the right page (`…/docs/norme.pdf#page=12`); for other formats, it opens the excerpt used. In the terminal, Ctrl+click (Cmd+click on Mac) on the link opens it in the browser.
 
-Pour voir les recherches qu'il fait réellement :
+To see the searches it actually makes:
 
 ```bash
 docker compose logs -f mcp-docs
@@ -233,49 +235,49 @@ docker compose logs -f mcp-docs
 
 ---
 
-## 5. Les normes et documents internes (RAG)
+## 5. Internal standards and documents (RAG)
 
-1. **Ajoute tes documents.** Dépose les fichiers (PDF, DOCX, MD, TXT) dans `docs-internes/` (sur le Spark : `WS_DIR/docs-internes/`, ou le dossier choisi par `DOCS_DIR` dans `.env`). Les sous-dossiers sont acceptés.
-2. **Lance l'indexation.** Depuis le panneau : section **Documents**, bouton **Indexer les nouveautés** (journal en direct, `mcp-docs` redémarré à la fin, ce qui rend l'étape 3 inutile). Ou en ligne de commande, le mode agent devant tourner. Seuls les fichiers nouveaux ou modifiés sont traités :
+1. **Add your documents.** Drop the files (PDF, DOCX, MD, TXT) in `docs-internes/` (on the Spark: `WS_DIR/docs-internes/`, or the folder chosen by `DOCS_DIR` in `.env`). Subfolders are accepted.
+2. **Run the indexing.** From the panel: **Documents** section, **Indexer les nouveautés** (Index new files) button (live log, `mcp-docs` restarted at the end, which makes step 3 unnecessary). Or from the command line, with agent mode running. Only new or modified files are processed:
    ```bash
    docker compose exec mcp-docs python ingest.py
    ```
-3. **Redémarre le serveur MCP** quand tu as ajouté ou renommé des fichiers : la liste des documents, que le modèle lit pour décider de chercher, n'est construite qu'au démarrage.
+3. **Restart the MCP server** when you have added or renamed files: the list of documents, which the model reads to decide whether to search, is only built at startup.
    ```bash
    docker compose restart mcp-docs
    ```
-4. **Pour tout réindexer** (par exemple après avoir supprimé des fichiers) :
+4. **To reindex everything** (for example after deleting files):
    ```bash
    docker compose exec mcp-docs python ingest.py --reset
    ```
-5. **Vérifie ce qui est trouvé** pour une question :
+5. **Check what is found** for a question:
    ```bash
-   docker compose exec mcp-docs python -c "from server import rechercher_docs; print(rechercher_docs('ma question', 3))"
+   docker compose exec mcp-docs python -c "from server import rechercher_docs; print(rechercher_docs('my question', 3))"
    ```
 
-Les documents sont découpés en morceaux d'environ 1 200 caractères.
+Documents are split into chunks of about 1,200 characters.
 
-**Tableaux et images.**
-- Les **tableaux Word** sont convertis en tableaux Markdown, à leur place dans le texte. Un long tableau est coupé en blocs qui répètent la ligne d'en-tête : chaque morceau garde le nom des colonnes.
-- Les **tableaux PDF « texte »** (sélectionnables à la souris) sont lus comme du texte : le contenu est trouvé, mais la mise en colonnes est perdue.
-- Les **images** (PDF et Word : tableau en image, schéma, capture, page scannée) sont transcrites par le LLM actif, s'il lit les images. C'est le cas du modèle par défaut, Nemotron 3.5 Super **VL**. Le texte obtenu (tableau Markdown, description de schéma, texte de la page) est indexé à la page de l'image et cité comme le reste. Les petites images (moins de 100 pixels de côté : icônes, puces), les images répétées (logo d'en-tête) et celles que le modèle juge décoratives sont ignorées.
-- **Durée :** quelques secondes par image (environ 50 jetons/s). Pendant ce temps l'indexation occupe une des 8 places de génération de vLLM : pour une grosse norme pleine de figures, lance-la plutôt hors des heures de travail.
-- **Modèle sans vision** (Lightning, Qwen…) : les images sont comptées « en attente » et le texte est indexé quand même. Au prochain `ingest.py` lancé avec un modèle vision, les documents concernés sont repris automatiquement. `--sans-images` force ce comportement (pour ne pas solliciter le LLM).
-- Les lignes `!` signalent ce qui n'a pas été lu : image non décodée, page sans texte, transcription tronquée.
+**Tables and images.**
+- **Word tables** are converted to Markdown tables, in place in the text. A long table is cut into blocks that repeat the header row: each chunk keeps the column names.
+- **"Text" PDF tables** (selectable with the mouse) are read as text: the content is found, but the column layout is lost.
+- **Images** (PDF and Word: table as an image, diagram, screenshot, scanned page) are transcribed by the active LLM, if it reads images. This is the case of the default model, Nemotron 3.5 Super **VL**. The resulting text (Markdown table, diagram description, page text) is indexed at the image's page and cited like the rest. Small images (under 100 pixels on a side: icons, bullets), repeated images (header logo) and those the model judges decorative are ignored.
+- **Duration:** a few seconds per image (about 50 tokens/s). During this time the indexing occupies one of vLLM's 8 generation slots: for a big standard full of figures, rather run it outside working hours.
+- **Model without vision** (Lightning, Qwen…): images are counted as "pending" and the text is indexed anyway. At the next `ingest.py` run with a vision model, the documents concerned are picked up automatically. `--sans-images` (no images) forces this behaviour (so as not to call on the LLM).
+- Lines marked `!` flag what was not read: image not decoded, page without text, truncated transcription.
 
-Après la mise à jour qui a ajouté la lecture des images, reconstruis le conteneur (`docker compose up -d --build mcp-docs`). Le premier `ingest.py` réindexe alors tous les documents une fois, images comprises.
+After the update that added image reading, rebuild the container (`docker compose up -d --build mcp-docs`). The first `ingest.py` then reindexes all documents once, images included.
 
-Le fichier `NORME-DEV-001` est un **exemple fictif**. Remplace-le par tes vraies normes.
+The `NORME-DEV-001` file is a **fictitious example**. Replace it with your real standards.
 
 ---
 
-## 6. Autres usages
+## 6. Other uses
 
-### Chat dans le navigateur (Open WebUI)
+### Chat in the browser (Open WebUI)
 
-1. Lance le *Mode chat* depuis le panneau, puis ouvre http://localhost:3000.
-2. Crée ton compte. Le premier compte créé devient administrateur.
-3. La recherche dans les normes (`docs-internes`) est déclarée d'office et ouverte à tous les comptes. Sur une installation antérieure à ce réglage, elle n'est visible que des admins : l'ouvrir à tous avec
+1. Launch the *Mode chat* from the panel, then open http://localhost:3000.
+2. Create your account. The first account created becomes administrator.
+3. The search in the standards (`docs-internes`) is declared by default and open to all accounts. On an installation older than this setting, it is only visible to admins: open it to everyone with
    ```bash
    docker compose exec open-webui python3 -c "
    import sqlite3, json
@@ -290,250 +292,250 @@ Le fichier `NORME-DEV-001` est un **exemple fictif**. Remplace-le par tes vraies
    "
    docker compose restart open-webui
    ```
-4. **Sources cliquables (admin, une fois).** Installe le filtre `services/open-webui/filtre_sources.py` : *Panneau d'administration > Fonctions > +*, colle le contenu du fichier, enregistre, puis active la fonction et rends-la **Globale** (menu ⋯). Les références `[a1b2c3d4]` des réponses deviennent des liens numérotés `[1]`, `[2]`… suivis de la liste des sources. Un clic ouvre, dans un nouvel onglet, le PDF à la bonne page (ou l'extrait pour un Word ou un texte) ; le lien « extrait » à côté montre le passage exact utilisé. Après une mise à jour du fichier, recolle-le à la place de l'ancien.
+4. **Clickable sources (admin, once).** Install the filter `services/open-webui/filtre_sources.py`: *Admin panel > Functions > +*, paste the file's content, save, then enable the function and make it **Global** (⋯ menu). The `[a1b2c3d4]` references in the answers become numbered links `[1]`, `[2]`… followed by the list of sources. A click opens, in a new tab, the PDF at the right page (or the excerpt for a Word file or a text file); the "extrait" (excerpt) link next to it shows the exact passage used. After an update of the file, paste it again in place of the old one.
 
 ---
 
-## 7. Plusieurs utilisateurs
+## 7. Several users
 
-- **Une clé par personne :** `./scripts/creer-cle-utilisateur.sh prenom.nom`. Par défaut, la clé autorise 2 requêtes en parallèle et 60 par minute. Les limites se règlent dans le script.
-- **Suivi de consommation :** http://localhost:4000/ui, avec la clé maître (`LITELLM_MASTER_KEY` dans `.env`).
-- **File d'attente :** vLLM traite `VLLM_MAX_SEQS` requêtes à la fois (2 sur le PC de test, 8 prévues sur le Spark). Les suivantes attendent leur tour, sans erreur.
-- **La clé maître est réservée à l'admin.** Ne la donne jamais : chaque personne doit avoir sa propre clé.
+- **One key per person:** `./scripts/creer-cle-utilisateur.sh first.last`. By default, the key allows 2 parallel requests and 60 per minute. The limits are set in the script.
+- **Usage tracking:** http://localhost:4000/ui, with the master key (`LITELLM_MASTER_KEY` in `.env`).
+- **Queue:** vLLM processes `VLLM_MAX_SEQS` requests at a time (2 on the test PC, 8 planned on the Spark). The next ones wait their turn, without error.
+- **The master key is reserved for the admin.** Never give it out: each person must have their own key.
 
 ---
 
-## 8. Passage au DGX Spark
+## 8. Moving to the DGX Spark
 
-> Les fichiers sont prêts, mais **pas encore testés sur le Spark**. Les points marqués ⚠ sont à vérifier sur place.
+> The files are ready, but **not yet tested on the Spark**. Points marked ⚠ are to be verified on site.
 >
-> **Pas à pas complet, de la copie du projet à la vérification, avec les pannes probables : [SPARK-PREMIER-DEMARRAGE.md](SPARK-PREMIER-DEMARRAGE.md).** Les étapes ci-dessous en sont le résumé.
+> **Complete step-by-step, from copying the project to verification, with the likely failures: [SPARK-PREMIER-DEMARRAGE.md](SPARK-PREMIER-DEMARRAGE.md).** The steps below are its summary.
 
-### Côté serveur (sur le Spark)
+### Server side (on the Spark)
 
-1. **Clone le projet** sur le Spark dans `/home/admin_spark4c7c/data/ws/ia-locale` (`git clone -b spark …`, voir le pas-à-pas ; Docker est déjà installé et configuré, `./scripts/00-prerequis.sh` ne fait que vérifier), puis copie à part les PDF des normes dans le dossier de données (`WS_DIR/docs-internes/`) : ils ne sont pas dans git.
-2. **Prépare la configuration :**
+1. **Clone the project** on the Spark into `/home/admin_spark4c7c/data/ws/ia-locale` (`git clone -b spark …`, see the step-by-step; Docker is already installed and configured, `./scripts/00-prerequis.sh` only checks), then copy the standards PDFs separately into the data folder (`WS_DIR/docs-internes/`): they are not in git.
+2. **Prepare the configuration:**
    ```bash
    ./scripts/preparer-env-spark.sh spark1.lan /home/admin_spark4c7c/data/ws
    ```
-   Le script génère les secrets, crée les dossiers de données (`WS_DIR`, par exemple `/home/admin_spark4c7c/data/ws`) (la clé maître LiteLLM doit commencer par `sk-`), fixe `SPARK_HOSTNAME` et crée `MCP_TOKEN`. Le `.env` obtenu contient `COMPOSE_FILE`, qui fait utiliser la config Spark à toutes les commandes `docker compose` et au panneau web.
-3. **Télécharge les modèles du Spark** (~82 Go, dans `WS_DIR/models`), avec internet ou depuis un disque de transfert :
+   The script generates the secrets, creates the data folders (`WS_DIR`, for example `/home/admin_spark4c7c/data/ws`) (the LiteLLM master key must start with `sk-`), sets `SPARK_HOSTNAME` and creates `MCP_TOKEN`. The resulting `.env` contains `COMPOSE_FILE`, which makes all `docker compose` commands and the web panel use the Spark config.
+3. **Download the Spark's models** (~82 GB, into `WS_DIR/models`), with internet or from a transfer disk:
    ```bash
    ./scripts/01-telecharger-modeles.sh --spark
    ```
-4. **Démarre la stack :**
+4. **Start the stack:**
    ```bash
    docker compose up -d
    ```
-   Le panneau web (`./scripts/panneau.sh`) écoute sur `127.0.0.1:7000` du Spark. Depuis ton poste : `ssh -L 7000:localhost:7000 <utilisateur>@<spark>`, puis http://localhost:7000.
-5. **Attends que vLLM ait chargé le modèle de 120B (75 Go).** Ça prend 15 à 30 minutes la première fois, et la commande `docker compose logs -f vllm` montre la progression.
-6. **Vérifie que tout répond** : chat, appels d'outils, débit, embeddings et reranker.
+   The web panel (`./scripts/panneau.sh`) listens on the Spark's `127.0.0.1:7000`. From your workstation: `ssh -L 7000:localhost:7000 <user>@<spark>`, then http://localhost:7000.
+5. **Wait for vLLM to load the 120B model (75 GB).** It takes 15 to 30 minutes the first time, and the command `docker compose logs -f vllm` shows the progress.
+6. **Check that everything answers**: chat, tool calls, throughput, embeddings and reranker.
    ```bash
    ./scripts/02-verifier-spark.sh
    ```
-   Attendu : 5 lignes OK. Le débit doit être nettement au-dessus de celui du PC (45 tok/s) : NVIDIA mesure 51 tok/s pour ce modèle sur Spark, pour une seule requête de code (le script en mesure une aussi, avec le préremplissage compté, donc un peu moins). Si une ligne échoue, voir la section 9.
-7. **Crée tout de suite le compte admin d'Open WebUI** : ouvre `https://<SPARK_HOSTNAME>:8443` et inscris-toi. **Le premier compte créé devient administrateur**, et la page est joignable par tout le réseau, donc fais-le avant d'annoncer le serveur à l'équipe. Ajoute ensuite le MCP des normes (section 6).
-8. **Récupère le certificat HTTPS interne de Caddy**, à distribuer aux postes (le navigateur affiche sinon un avertissement) :
+   Expected: 5 OK lines. Throughput must be clearly above the PC's (45 tok/s): NVIDIA measures 51 tok/s for this model on Spark, for a single code request (the script measures one too, with prefill counted, so slightly less). If a line fails, see section 9.
+7. **Create the Open WebUI admin account right away**: open `https://<SPARK_HOSTNAME>:8443` and sign up. **The first account created becomes administrator**, and the page is reachable by the whole network, so do it before announcing the server to the team. Then add the standards MCP (section 6).
+8. **Retrieve Caddy's internal HTTPS certificate**, to distribute to workstations (otherwise the browser shows a warning):
    ```bash
    docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./spark-ca.crt
    ```
 
-Ce que la surcharge `docker-compose.spark.yml` change par rapport au PC :
-- **Modèle :** `Nemotron 3.5 Super VL 120B-A12B` NVFP4 (NVIDIA, sorti le 15/10/2026), le plus gros Nemotron 3.5 qui tient sur un Spark 128 Go. Texte et images, 262 144 jetons de contexte, 8 requêtes en parallèle. Le Spark n'a pas à ressembler au PC de test : il prend le meilleur modèle qu'il peut porter.
-- **Réglages vLLM :** ceux de la **recette officielle NVIDIA** du modèle (dépôt [local-ai-inference-recipes](https://github.com/NVIDIA/local-ai-inference-recipes), validée le 15/10/2026 sur un Spark avec le pilote 580 et CUDA 13.0). Un profil par modèle dans `config/modeles-spark/`. Le conteneur reçoit aussi les réglages que NVIDIA met dans toutes ses recettes : mémoire partagée de 16 Go, mémoire verrouillée illimitée, caches de compilation conservés dans `WS_DIR/cache/` (démarrages suivants plus rapides).
-- **Image vLLM :** `eugr/spark-vllm:nightly-20261015` (image communautaire ARM64 que cite la recette NVIDIA, tag figé) pour le modèle par défaut. Réglable avec `VLLM_IMAGE` ; chaque profil indique l'image de sa recette. Le panneau web affiche la mémoire unifiée du Spark via la jauge RAM.
-- **Embeddings et reranker :** servis par vLLM sur le GPU, car TEI n'existe pas pour ARM64.
-- **Accès réseau :** seul **Caddy** (HTTPS) est joignable depuis le réseau. Port 443 : LiteLLM sur `/` (pour OpenCode) et la recherche dans les normes sur `/mcp`, protégée par le jeton d'équipe. Port 8443 : **Open WebUI**, le chat web, à ouvrir sur `https://<SPARK_HOSTNAME>:8443`. Tout le reste n'écoute qu'en local.
-- **Serveur MCP :** il n'expose que `rechercher_docs` (`OUTILS_CODE=0`). Les outils fichiers et commandes ne doivent jamais être joignables par le réseau.
+What the `docker-compose.spark.yml` override changes compared with the PC:
+- **Model:** `Nemotron 3.5 Super VL 120B-A12B` NVFP4 (NVIDIA, released 15/10/2026), the largest Nemotron 3.5 that fits on a 128 GB Spark. Text and images, 262,144 tokens of context, 8 parallel requests. The Spark does not have to look like the test PC: it takes the best model it can carry.
+- **vLLM settings:** those of NVIDIA's **official recipe** for the model ([local-ai-inference-recipes](https://github.com/NVIDIA/local-ai-inference-recipes) repository, validated on 15/10/2026 on a Spark with driver 580 and CUDA 13.0). One profile per model in `config/modeles-spark/`. The container also receives the settings that NVIDIA puts in all its recipes: 16 GB of shared memory, unlimited locked memory, compilation caches kept in `WS_DIR/cache/` (faster later startups).
+- **vLLM image:** `eugr/spark-vllm:nightly-20261015` (community ARM64 image cited by the NVIDIA recipe, pinned tag) for the default model. Adjustable with `VLLM_IMAGE`; each profile indicates its recipe's image. The web panel shows the Spark's unified memory through the RAM gauge.
+- **Embeddings and reranker:** served by vLLM on the GPU, because TEI does not exist for ARM64.
+- **Network access:** only **Caddy** (HTTPS) is reachable from the network. Port 443: LiteLLM on `/` (for OpenCode) and the search in the standards on `/mcp`, protected by the team token. Port 8443: **Open WebUI**, the web chat, to open at `https://<SPARK_HOSTNAME>:8443`. Everything else only listens locally.
+- **MCP server:** it only exposes `rechercher_docs` (`OUTILS_CODE=0`). The file and command tools must never be reachable over the network.
 
-### Côté postes (chaque développeur)
+### Workstation side (each developer)
 
-1. **Crée sa clé** sur le Spark :
+1. **Create their key** on the Spark:
    ```bash
-   ./scripts/creer-cle-utilisateur.sh prenom.nom
+   ./scripts/creer-cle-utilisateur.sh first.last
    ```
-2. **Lance l'installation sur son poste**, avec l'adresse du Spark :
+2. **Run the installation on their workstation**, with the Spark's address:
    ```bash
-   ./scripts/installer-opencode.sh --serveur https://spark1.lan --contexte 262144 --mcp https://spark1.lan/mcp --jeton-mcp <jeton> --ca ./spark-ca.crt
+   ./scripts/installer-opencode.sh --serveur https://spark1.lan --contexte 262144 --mcp https://spark1.lan/mcp --jeton-mcp <token> --ca ./spark-ca.crt
    ```
 
-C'est la seule différence avec le PC de test : `opencode` s'utilise exactement de la même façon.
+This is the only difference with the test PC: `opencode` is used in exactly the same way.
 
-### Tester d'autres modèles
+### Trying other models
 
-Chaque modèle a besoin de ses propres réglages (image vLLM, format d'appels d'outils, options). Ils sont rangés dans un **profil** par modèle, dans `config/modeles-spark/`. Le script `scripts/modeles.py` lit les recettes officielles de [recipes.vllm.ai](https://recipes.vllm.ai) (filtre « DGX Spark ») pour les créer, donc rien n'est à recopier à la main.
+Each model needs its own settings (vLLM image, tool-call format, options). They are stored in a **profile** per model, in `config/modeles-spark/`. The script `scripts/modeles.py` reads the official recipes from [recipes.vllm.ai](https://recipes.vllm.ai) ("DGX Spark" filter) to create them, so nothing has to be copied by hand.
 
 ```bash
-./scripts/modeles.py lister                      # profils connus, téléchargés ou non, modèle actif
-./scripts/modeles.py chercher nvidia             # modèles dont la recette est vérifiée pour le Spark (filtre facultatif)
-./scripts/modeles.py ajouter nvidia/Qwen3.8-27B-NVFP4   # crée le profil d'un modèle de la liste
-./scripts/modeles.py utiliser qwen3.8-27b-nvfp4  # télécharge si besoin, met .env à jour, redémarre vLLM
-./scripts/02-verifier-spark.sh                   # teste chat, outils, débit
+./scripts/modeles.py lister                      # known profiles, downloaded or not, active model
+./scripts/modeles.py chercher nvidia             # models whose recipe is verified for the Spark (optional filter)
+./scripts/modeles.py ajouter nvidia/Qwen3.8-27B-NVFP4   # creates the profile of a model from the list
+./scripts/modeles.py utiliser qwen3.8-27b-nvfp4  # downloads if needed, updates .env, restarts vLLM
+./scripts/02-verifier-spark.sh                   # tests chat, tools, throughput
 ```
 
-Pour comparer deux modèles : `utiliser` le premier, lance `02-verifier-spark.sh` et note le débit, puis fais pareil avec le second. Les clients n'ont rien à changer, le nom reste `qwen-local`.
+To compare two models: `utiliser` the first, run `02-verifier-spark.sh` and note the throughput, then do the same with the second. Clients have nothing to change, the name stays `qwen-local`.
 
-Profils fournis (liste revue le 21/10/2026 d'après Hugging Face, alignée sur les recettes officielles NVIDIA). « Débit » = génération de code, une seule requête, mesuré par NVIDIA sur un DGX Spark :
+Profiles provided (list reviewed on 21/10/2026 from Hugging Face, aligned with the official NVIDIA recipes). "Throughput" = code generation, a single request, measured by NVIDIA on a DGX Spark:
 
-| Profil | Type | Mémoire | Débit | À savoir |
+| Profile | Type | Memory | Throughput | Worth knowing |
 |---|---|---|---|---|
-| `nemotron-3.5-lightning-30b-a3b-nvfp4` | MoE, 3 Md actifs | 18 Go | 144 tok/s | Le plus rapide. Image communautaire figée, brouillon DSpark |
-| `qwen3.6-35b-a3b-nvfp4` | MoE, 3 Md actifs | 21 Go | 124 tok/s | Ancien modèle par défaut : rapide, repli si Nemotron Super pose problème. Conteneur NGC de NVIDIA |
-| `bolt-74b-a9b-24gb` | MoE hybride, 9 Md actifs, 74 Md au total | 24 Go | 89 tok/s | Conçu pour les agents locaux. Image communautaire figée, brouillon LiLiCorr |
-| `qwen3.6-35b-a3b-fp8` | MoE, 3 Md actifs | 42 Go | non mesuré | Version 8 bits de Qwen3.6 : plus fidèle, un peu plus lente |
-| `ornith-1.5-122b-nvfp4` | MoE, 122 Md | ~70 Go | non mesuré | **Expérimental** : publié le 20/10, scores annoncés par l'éditeur, aucune validation Spark. Licence MIT |
-| `nemotron-3.5-super-vl-120b-a12b-nvfp4` | MoE, 120 Md, 12 Md actifs | 75 Go | 51 tok/s | **Modèle par défaut.** Le plus capable. Texte et images. Image communautaire figée, brouillon LiLiCorr. Prend l'essentiel de la mémoire |
-| `qwen3.8-flash-next-fp4-local` | MoE, 125 Md au total, 6 Md actifs | ~100 Go | 38 tok/s | **Pour viser ~90 % de la mémoire.** Image communautaire figée et conteneur moins isolé exigés par la recette |
-| `qwen3.8-27b-nvfp4` | Dense, 27 Md | 32 Go | 37 tok/s | Modèle recommandé par le playbook NVIDIA vLLM. Conteneur NGC, brouillon DFlash |
+| `nemotron-3.5-lightning-30b-a3b-nvfp4` | MoE, 3 B active | 18 GB | 144 tok/s | The fastest. Pinned community image, DSpark draft |
+| `qwen3.6-35b-a3b-nvfp4` | MoE, 3 B active | 21 GB | 124 tok/s | Former default model: fast, fallback if Nemotron Super causes problems. NVIDIA NGC container |
+| `bolt-74b-a9b-24gb` | Hybrid MoE, 9 B active, 74 B total | 24 GB | 89 tok/s | Designed for local agents. Pinned community image, LiLiCorr draft |
+| `qwen3.6-35b-a3b-fp8` | MoE, 3 B active | 42 GB | not measured | 8-bit version of Qwen3.6: more faithful, a bit slower |
+| `ornith-1.5-122b-nvfp4` | MoE, 122 B | ~70 GB | not measured | **Experimental**: published on 20/10, scores announced by the publisher, no Spark validation. MIT license |
+| `nemotron-3.5-super-vl-120b-a12b-nvfp4` | MoE, 120 B, 12 B active | 75 GB | 51 tok/s | **Default model.** The most capable. Text and images. Pinned community image, LiLiCorr draft. Takes most of the memory |
+| `qwen3.8-flash-next-fp4-local` | MoE, 125 B total, 6 B active | ~100 GB | 38 tok/s | **To aim for ~90% of the memory.** Pinned community image and less isolated container required by the recipe |
+| `qwen3.8-27b-nvfp4` | Dense, 27 B | 32 GB | 37 tok/s | Model recommended by the NVIDIA vLLM playbook. NGC container, DFlash draft |
 
-**Remplir la mémoire ne rend pas plus rapide** : les modèles de 75 à 100 Go, dont le modèle par défaut, sont environ 3 fois plus lents que les MoE à 3 Md actifs (Lightning, Qwen3.6). Ils répondent mieux, mais moins vite. À plusieurs utilisateurs, le débit par personne baisse encore.
+**Filling the memory does not make things faster**: models of 75 to 100 GB, including the default model, are about 3 times slower than the MoEs with 3 B active (Lightning, Qwen3.6). They answer better, but more slowly. With several users, the per-person throughput drops further.
 
-Écartés après examen : DeepSeek V4.1 Flash (765 Go), GLM-5.3 (328 Go au minimum) et Kimi K3 (2,8 To) ne tiennent pas sur un Spark ; Mistral Medium 3.5 128B est un modèle dense (environ 90 Go lus à chaque mot, donc très lent) ; Kolibri 1 ne gère que l'allemand et l'anglais ; Step 3.7 Flash (117 Go) ne laisse pas de marge.
+Ruled out after review: DeepSeek V4.1 Flash (765 GB), GLM-5.3 (328 GB minimum) and Kimi K3 (2.8 TB) do not fit on a Spark; Mistral Medium 3.5 128B is a dense model (about 90 GB read for every word, hence very slow); Kolibri 1 only handles German and English; Step 3.7 Flash (117 GB) leaves no margin.
 
-**Utiliser ~90 % de la mémoire.** Les recettes NVIDIA réservent 0.8 pour vLLM (`VLLM_GPU_UTIL`), mais avec le modèle seul. Ici, la pile complète (système, embeddings et reranker, Open WebUI, bases) occupe déjà ~30 Gio au démarrage de vLLM : les profils réservent donc 0.74 (mesuré sur le Spark, 0.8 refuse de démarrer). Un seul gros modèle à la fois, et rien d'autre de lourd sur le GPU. Autres gros modèles à comparer avec le modèle par défaut : `qwen3.8-flash-next…`, puis `ornith…` (le plus récent et le moins validé). Compare chacun avec `02-verifier-spark.sh` et sur tes vraies tâches.
+**Using ~90% of the memory.** The NVIDIA recipes reserve 0.8 for vLLM (`VLLM_GPU_UTIL`), but with the model alone. Here, the full stack (system, embeddings and reranker, Open WebUI, databases) already takes ~30 GiB when vLLM starts: the profiles therefore reserve 0.74 (measured on the Spark, 0.8 refuses to start). One large model at a time, and nothing else heavy on the GPU. Other large models to compare with the default model: `qwen3.8-flash-next…`, then `ornith…` (the newest and least validated). Compare each with `02-verifier-spark.sh` and on your real tasks.
 
-Où trouver d'autres modèles :
-- **`chercher`** : la source la plus fiable, car chaque modèle listé a une recette de réglages testée sur le GB10.
-- **`nouveautes`** : les derniers modèles publiés sur Hugging Face par un auteur (`./scripts/modeles.py nouveautes nvidia`). Un modèle de la semaine n'a souvent pas encore de recette : le profil se rédige alors à la main d'après sa fiche (modèle : `bolt-74b-a9b-24gb.env`).
-- **Hugging Face** : les modèles NVIDIA au format NVFP4 sont dans l'organisation [nvidia](https://huggingface.co/nvidia). Un modèle qui n'a pas de recette GB10 n'est pas refusé, mais ses réglages sont à trouver à la main.
-- **NVIDIA** : les [playbooks du Spark](https://build.nvidia.com/spark) et le forum développeurs annoncent les modèles validés.
+Where to find other models:
+- **`chercher`** (search): the most reliable source, because each listed model has a settings recipe tested on the GB10.
+- **`nouveautes`** (new releases): the latest models published on Hugging Face by an author (`./scripts/modeles.py nouveautes nvidia`). A model of the week often has no recipe yet: the profile is then written by hand from its model card (template: `bolt-74b-a9b-24gb.env`).
+- **Hugging Face**: NVIDIA's NVFP4-format models are in the [nvidia](https://huggingface.co/nvidia) organization. A model without a GB10 recipe is not refused, but its settings must be found by hand.
+- **NVIDIA**: the [Spark playbooks](https://build.nvidia.com/spark) and the developer forum announce the validated models.
 
-Règles utiles :
-- **Jusqu'où monter :** les 128 Go sont partagés avec le système, les services Docker et les embeddings (environ 10 Go). Un modèle jusqu'à ~85 Go de « mémoire min. » est réaliste. Au-delà (DeepSeek V4, 170 Go) il faut deux Spark.
-- **Plus gros n'est pas plus rapide.** À chaque mot généré, le Spark relit les paramètres actifs en mémoire, et sa bande passante (environ 270 Go/s, ordre de grandeur) limite la vitesse. Un MoE à 3 Md actifs génère donc bien plus vite qu'un modèle de 120 Md à 12 Md actifs, et un modèle dense de 27 Md est encore plus lent.
-- **Ce que la mémoire en plus apporte :** soit un modèle plus capable (120 Md en 4 bits), soit le même modèle en meilleure précision (8 bits au lieu de 4). Compare avec `02-verifier-spark.sh` et sur tes vraies tâches, pas seulement sur la taille.
+Useful rules:
+- **How far to go up:** the 128 GB are shared with the system, the Docker services and the embeddings (about 10 GB). A model up to ~85 GB of "min. memory" is realistic. Beyond that (DeepSeek V4, 170 GB) two Sparks are needed.
+- **Bigger is not faster.** For every word generated, the Spark rereads the active parameters in memory, and its bandwidth (about 270 GB/s, order of magnitude) limits the speed. A MoE with 3 B active therefore generates much faster than a 120 B model with 12 B active, and a dense 27 B model is even slower.
+- **What extra memory brings:** either a more capable model (120 B in 4 bits), or the same model with better precision (8 bits instead of 4). Compare with `02-verifier-spark.sh` and on your real tasks, not only on size.
 
-Les poids se téléchargent avec internet, puis tout tourne hors ligne. Une LoRA entraînée sur un modèle ne fonctionne pas avec un autre : réentraîne-la après un changement.
+The weights are downloaded with internet, then everything runs offline. A LoRA trained on one model does not work with another: retrain it after a change.
 
-### Plus tard
+### Later
 
-- **Deuxième Spark :** deux façons de s'en servir, détaillées dans [SPARK-DUO.md](SPARK-DUO.md). Soit un modèle complet sur chaque Spark (décommente la deuxième entrée `qwen-local` dans `config/litellm.yaml`, LiteLLM répartit la charge), soit un seul modèle plus gros réparti sur les deux, reliés par le câble QSFP.
-- **Serveur annexe :** LiteLLM, Open WebUI, embeddings, bases et MCP peuvent tourner sur une machine x86 sans GPU, pour rendre 15 à 20 Go de mémoire au modèle (annexe de [SPARK-DUO.md](SPARK-DUO.md), mise de côté et non testée).
-- **Réseau fermé :** prévois un miroir du paquet npm `opencode-ai`, de ripgrep et des images Docker. Les variables `OPENCODE_DISABLE_*` sont déjà posées par le script d'installation.
-- **LoRA :** il faudra la réentraîner sur le modèle du Spark. Un adaptateur entraîné sur le 4B ne fonctionne pas avec Nemotron Super. Si vLLM refuse de démarrer avec la LoRA et le MTP ensemble, vide `VLLM_SPEC_ARGS`.
+- **Second Spark:** two ways to use it, detailed in [SPARK-DUO.md](SPARK-DUO.md). Either a full model on each Spark (uncomment the second `qwen-local` entry in `config/litellm.yaml`, LiteLLM spreads the load), or a single larger model split across both, linked by the QSFP cable.
+- **Annex server:** LiteLLM, Open WebUI, embeddings, databases and MCP can run on an x86 machine without a GPU, to give 15 to 20 GB of memory back to the model (appendix of [SPARK-DUO.md](SPARK-DUO.md), set aside and untested).
+- **Closed network:** plan a mirror of the `opencode-ai` npm package, ripgrep and the Docker images. The `OPENCODE_DISABLE_*` variables are already set by the install script.
+- **LoRA:** it will have to be retrained on the Spark's model. An adapter trained on the 4B does not work with Nemotron Super. If vLLM refuses to start with the LoRA and MTP together, empty `VLLM_SPEC_ARGS`.
 
-### Comparer les modèles : journaux, métriques, évaluations
+### Comparing models: logs, metrics, evaluations
 
-Tout est conservé dans `WS_DIR` sur le Spark, en dehors des conteneurs (rien n'est perdu avec `docker compose down`).
+Everything is kept in `WS_DIR` on the Spark, outside the containers (nothing is lost with `docker compose down`).
 
-| Donnée | Où | Durée |
+| Data | Where | Retention |
 |---|---|---|
-| Profil actif au fil du temps | `WS_DIR/logs/profils.jsonl` (`./scripts/modeles.py historique`) | illimitée |
-| Une ligne par requête LLM : heures, TTFT, jetons, clé (jamais le texte) | Postgres, table `LiteLLM_SpendLogs` | 1 an |
-| Recherches RAG : ids, scores, durées, références inventées | `WS_DIR/logs/rag/rag-AAAA-MM.jsonl` | illimitée (questions : empreinte seulement) |
-| Texte des questions RAG (si `RAG_LOG_QUESTIONS=texte`) | `WS_DIR/logs/rag/questions-AAAA-MM.jsonl` | `RAG_LOG_RETENTION_DAYS` (90 j) |
-| Accès HTTPS (statut, durée, client) | `WS_DIR/logs/caddy/{api,webui}.log` | 90 jours |
-| Métriques vLLM, GPU, machine, Qdrant | Prometheus, `WS_DIR/prometheus/data` | 1 an (20 Go max) |
-| Avis 👍/👎 | Open WebUI, `WS_DIR/open-webui/webui.db` | illimitée |
-| Évaluations fixes | `WS_DIR/evals/` | illimitée |
+| Active profile over time | `WS_DIR/logs/profils.jsonl` (`./scripts/modeles.py historique`) | unlimited |
+| One line per LLM request: times, TTFT, tokens, key (never the text) | Postgres, table `LiteLLM_SpendLogs` | 1 year |
+| RAG searches: ids, scores, durations, invented references | `WS_DIR/logs/rag/rag-YYYY-MM.jsonl` | unlimited (questions: fingerprint only) |
+| Text of RAG questions (if `RAG_LOG_QUESTIONS=texte`) | `WS_DIR/logs/rag/questions-YYYY-MM.jsonl` | `RAG_LOG_RETENTION_DAYS` (90 d) |
+| HTTPS access (status, duration, client) | `WS_DIR/logs/caddy/{api,webui}.log` | 90 days |
+| vLLM, GPU, machine, Qdrant metrics | Prometheus, `WS_DIR/prometheus/data` | 1 year (20 GB max) |
+| 👍/👎 ratings | Open WebUI, `WS_DIR/open-webui/webui.db` | unlimited |
+| Fixed evaluations | `WS_DIR/evals/` | unlimited |
 
-- **Rapport par profil** (une colonne par modèle) :  `./scripts/rapport-modeles.py --depuis 2026-11-01`  (`--csv fichier.csv` pour un tableur).
-- **Évaluation fixe** : lancée à la fin de `./scripts/modeles.py utiliser <profil>` (`--sans-eval` pour la sauter), ou à la main avec `./scripts/evaluer.py`. Jeux dans `evals/` : **remplace les questions d'exemple de `evals/normes.jsonl` par des questions sur vos vraies normes** (faits attendus en regex, document source attendu). Le code produit par le modèle est testé dans un conteneur sans réseau.
-- **Prometheus** : `http://127.0.0.1:9090` sur le Spark (depuis un poste : `ssh -L 9090:127.0.0.1:9090 <compte>@<spark>`). Exemples :
-  - TTFT p95 par profil : `histogram_quantile(0.95, sum by (le, profil) (rate(vllm:time_to_first_token_seconds_bucket[5m])))`
-  - débit généré : `sum by (profil) (rate(vllm:generation_tokens_total[5m]))`
-  - puissance GPU : `gpu_puissance_watts` ; mémoire unifiée libre : `node_memory_MemAvailable_bytes`
-- Après la mise à jour, lance une fois `./scripts/modeles.py utiliser <profil actuel> --sans-eval` : cela crée la cible vLLM de Prometheus (avec le label `profil`) et la première ligne de l'historique.
-- **Vie privée** : pas de prompts dans LiteLLM, utilisateurs identifiés par l'empreinte de leur clé, rapports en agrégats seulement. Open WebUI garde en revanche les conversations complètes, lisibles par un administrateur : à signaler aux utilisateurs.
+- **Report per profile** (one column per model): `./scripts/rapport-modeles.py --depuis 2026-11-01` (`--depuis` = since; `--csv file.csv` for a spreadsheet).
+- **Fixed evaluation**: launched at the end of `./scripts/modeles.py utiliser <profile>` (`--sans-eval` to skip it), or by hand with `./scripts/evaluer.py`. Sets in `evals/`: **replace the sample questions of `evals/normes.jsonl` with questions about your real standards** (expected facts as regex, expected source document). The code produced by the model is tested in a container without network.
+- **Prometheus**: `http://127.0.0.1:9090` on the Spark (from a workstation: `ssh -L 9090:127.0.0.1:9090 <account>@<spark>`). Examples:
+  - TTFT p95 per profile: `histogram_quantile(0.95, sum by (le, profil) (rate(vllm:time_to_first_token_seconds_bucket[5m])))`
+  - generated throughput: `sum by (profil) (rate(vllm:generation_tokens_total[5m]))`
+  - GPU power: `gpu_puissance_watts`; free unified memory: `node_memory_MemAvailable_bytes`
+- After the update, run once `./scripts/modeles.py utiliser <current profile> --sans-eval`: this creates Prometheus's vLLM target (with the `profil` label) and the first line of the history.
+- **Privacy**: no prompts in LiteLLM, users identified by their key's fingerprint, reports as aggregates only. Open WebUI, however, keeps complete conversations, readable by an administrator: to be pointed out to users.
 
 ---
 
-## 9. Dépannage
+## 9. Troubleshooting
 
-| Symptôme | Cause | Solution |
+| Symptom | Cause | Solution |
 |---|---|---|
-| vLLM redémarre en boucle avec `operator torchvision::nms does not exist` | Image vLLM incohérente (le tag `-cu129` de la v0.30.0) | Utiliser `vllm/vllm-openai:v0.30.0`, déjà en place |
-| vLLM : `CUDA driver version is insufficient` | Driver NVIDIA trop ancien | Driver ≥ 580 (595 installé) |
-| vLLM : `invalid loads value` au démarrage | Les guillemets JSON de `VLLM_EXTRA_ARGS` ont été retirés | Entourer le JSON d'apostrophes : `'{"cle":valeur}'` |
-| vLLM : pas assez de mémoire pour le contexte | `VLLM_MAX_MODEL_LEN` trop grand pour la VRAM | Baisser `VLLM_MAX_MODEL_LEN` ou `VLLM_GPU_UTIL` dans `.env` |
-| Plus de RAM disponible, PC lent | TEI qui garde 10 à 15 Go par instance | Déjà corrigé (`MALLOC_ARENA_MAX`, lots réduits). Vérifier avec `docker stats` |
-| OpenCode : `401` / clé refusée | Clé incomplète ou mal collée | `curl -s localhost:4000/v1/models -H "Authorization: Bearer $LITELLM_API_KEY"`, puis recréer la clé et relancer `installer-opencode.sh` |
-| `opencode : commande introuvable` | Terminal ouvert avant l'installation | `source ~/.bashrc` |
-| OpenCode en mode `run` : « permission requested… auto-rejecting » | Les modifications demandent ton accord, et il n'y a pas d'interface en mode `run` | Utiliser `opencode` (interactif), ou `--auto` sur un projet de test |
-| L'agent annonce « c'est fait » mais rien n'a changé | Petit modèle qui décrit au lieu d'agir | `git diff`, puis redemander en nommant le fichier. Suivre les outils appelés avec `docker compose logs -f mcp-docs` |
-| L'agent ne trouve rien dans les normes | Documents non indexés, ou mode agent arrêté | `docker compose exec mcp-docs python ingest.py`, et vérifier que `mcp-docs`, `qdrant` et `tei-*` sont en marche |
-| Un tableau ou un schéma en image n'est pas trouvé | Image non transcrite : modèle sans vision, ou `ingest.py` lancé avant | Relancer `docker compose exec mcp-docs python ingest.py` avec le modèle par défaut (VL) : les images « en attente » sont reprises |
-| Spark : vLLM plante au démarrage, renvoie du texte incohérent, ou le débit est très bas | Noyaux GPU mal pris en charge sur GB10 par cette version de vLLM | Dans `.env`, vider `VLLM_SPEC_ARGS`, puis relancer avec `docker compose up -d vllm`. Si ça ne suffit pas : repli sur `./scripts/modeles.py utiliser qwen3.6-35b-a3b-nvfp4`. Les pannes probables sont détaillées dans [SPARK-PREMIER-DEMARRAGE.md](SPARK-PREMIER-DEMARRAGE.md), section 8 |
-| Spark : manque de mémoire alors qu'il en reste | Le cache disque n'est pas libéré (mémoire unifiée) | `sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'` |
+| vLLM restarts in a loop with `operator torchvision::nms does not exist` | Inconsistent vLLM image (the `-cu129` tag of v0.30.0) | Use `vllm/vllm-openai:v0.30.0`, already in place |
+| vLLM: `CUDA driver version is insufficient` | NVIDIA driver too old | Driver ≥ 580 (595 installed) |
+| vLLM: `invalid loads value` at startup | The JSON quotes of `VLLM_EXTRA_ARGS` were removed | Wrap the JSON in apostrophes: `'{"key":value}'` |
+| vLLM: not enough memory for the context | `VLLM_MAX_MODEL_LEN` too large for the VRAM | Lower `VLLM_MAX_MODEL_LEN` or `VLLM_GPU_UTIL` in `.env` |
+| No RAM left, PC slow | TEI keeping 10 to 15 GB per instance | Already fixed (`MALLOC_ARENA_MAX`, reduced batches). Check with `docker stats` |
+| OpenCode: `401` / key refused | Incomplete or badly pasted key | `curl -s localhost:4000/v1/models -H "Authorization: Bearer $LITELLM_API_KEY"`, then recreate the key and rerun `installer-opencode.sh` |
+| `opencode: command not found` | Terminal opened before the installation | `source ~/.bashrc` |
+| OpenCode in `run` mode: "permission requested… auto-rejecting" | Changes require your approval, and there is no interface in `run` mode | Use `opencode` (interactive), or `--auto` on a test project |
+| The agent announces "it's done" but nothing changed | Small model that describes instead of acting | `git diff`, then ask again naming the file. Follow the tools called with `docker compose logs -f mcp-docs` |
+| The agent finds nothing in the standards | Documents not indexed, or agent mode stopped | `docker compose exec mcp-docs python ingest.py`, and check that `mcp-docs`, `qdrant` and `tei-*` are running |
+| A table or diagram as an image is not found | Image not transcribed: model without vision, or `ingest.py` run before | Rerun `docker compose exec mcp-docs python ingest.py` with the default model (VL): "pending" images are picked up |
+| Spark: vLLM crashes at startup, returns incoherent text, or throughput is very low | GPU kernels poorly supported on GB10 by this vLLM version | In `.env`, empty `VLLM_SPEC_ARGS`, then restart with `docker compose up -d vllm`. If that is not enough: fall back with `./scripts/modeles.py utiliser qwen3.6-35b-a3b-nvfp4`. Likely failures are detailed in [SPARK-PREMIER-DEMARRAGE.md](SPARK-PREMIER-DEMARRAGE.md), section 8 |
+| Spark: out of memory while some remains | The disk cache is not released (unified memory) | `sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'` |
 
 ---
 
-## 10. Référence
+## 10. Reference
 
-### Arborescence
+### Folder tree
 
 ```
 IA locale/
-├── GUIDE.md                    ce guide
-├── README.md                   démarrage rapide
-├── SPARK-PREMIER-DEMARRAGE.md  pas à pas du premier démarrage sur le Spark
-├── AUDIT-NVIDIA.md             écarts avec les tutoriels et recettes NVIDIA
-├── docker-compose.yml          la stack (PC de test)
-├── docker-compose.spark.yml    surcharge pour le DGX Spark
-├── .env / .env.example         réglages et secrets du PC (.env n'est jamais partagé)
-├── .env.spark.example          réglages du Spark
+├── GUIDE.md                    this guide
+├── README.md                   quick start
+├── SPARK-PREMIER-DEMARRAGE.md  step-by-step first startup on the Spark
+├── AUDIT-NVIDIA.md             gaps with the NVIDIA tutorials and recipes
+├── docker-compose.yml          the stack (test PC)
+├── docker-compose.spark.yml    override for the DGX Spark
+├── .env / .env.example         PC settings and secrets (.env is never shared)
+├── .env.spark.example          Spark settings
 ├── config/
-│   ├── litellm.yaml            modèles exposés aux clients
-│   ├── modeles-spark/          un profil par modèle testable sur le Spark
-│   └── Caddyfile.spark         proxy HTTPS du Spark
-├── models/                     poids des modèles (hors git)
-├── docs-internes/              tes normes et documents (indexés pour la recherche)
-├── services/mcp-docs/          serveur d'outils : server.py (recherche), ingest.py (indexation)
+│   ├── litellm.yaml            models exposed to clients
+│   ├── modeles-spark/          one profile per model testable on the Spark
+│   └── Caddyfile.spark         the Spark's HTTPS proxy
+├── models/                     model weights (not in git)
+├── docs-internes/              your standards and documents (indexed for search)
+├── services/mcp-docs/          tool server: server.py (search), ingest.py (indexing)
 ├── clients/
-│   ├── opencode.json           modèle de config OpenCode (utilisé par le script d'installation)
-│   └── AGENTS.md               consignes de l'agent, à copier dans chaque projet
-├── finetune/                   génération du jeu d'entraînement et entraînement LoRA
-├── loras/                      adaptateurs entraînés
-├── panneau/                    panneau web (server.py, index.html)
+│   ├── opencode.json           OpenCode config template (used by the install script)
+│   └── AGENTS.md               agent instructions, to copy into each project
+├── finetune/                   training set generation and LoRA training
+├── loras/                      trained adapters
+├── panneau/                    web panel (server.py, index.html)
 └── scripts/
-    ├── 00-prerequis.sh         PC : driver, NVIDIA Container Toolkit (une fois, sudo) ; Spark : vérifications seulement
-    ├── 01-telecharger-modeles.sh   poids des modèles (--spark pour le Spark)
-    ├── 02-verifier-spark.sh    vérifie que chat, outils, embeddings et reranker répondent
-    ├── preparer-env-spark.sh   crée le .env du Spark (secrets générés)
-    ├── diagnostic-spark.sh     rassemble l'état du Spark dans un fichier à transmettre
-    ├── modeles.py              modèles du Spark : chercher, ajouter, utiliser (profils)
-    ├── creer-cle-utilisateur.sh    clé LiteLLM pour une personne
-    ├── installer-opencode.sh   OpenCode sur un poste
-    └── panneau.sh              lance le panneau web
+    ├── 00-prerequis.sh         PC: driver, NVIDIA Container Toolkit (once, sudo); Spark: checks only
+    ├── 01-telecharger-modeles.sh   model weights (--spark for the Spark)
+    ├── 02-verifier-spark.sh    checks that chat, tools, embeddings and reranker answer
+    ├── preparer-env-spark.sh   creates the Spark's .env (generated secrets)
+    ├── diagnostic-spark.sh     gathers the Spark's state into a file to send
+    ├── modeles.py              Spark models: search, add, use (profiles)
+    ├── creer-cle-utilisateur.sh    LiteLLM key for a person
+    ├── installer-opencode.sh   OpenCode on a workstation
+    └── panneau.sh              launches the web panel
 ```
 
 ### Ports
 
-| Port | Service | Accessible depuis |
+| Port | Service | Accessible from |
 |---|---|---|
-| 3000 | Open WebUI | ce PC (le Spark : via Caddy, port 8443) |
-| 4000 | LiteLLM (API des modèles et interface d'admin `/ui`) | ce PC (le Spark : via Caddy en 443) |
-| 6333 | Qdrant (tableau de bord : `/dashboard`) | ce PC |
-| 7000 | Panneau web | ce PC |
-| 8000 | vLLM | ce PC |
-| 9901 | MCP docs-internes | ce PC (le Spark : via Caddy, `/mcp`) |
+| 3000 | Open WebUI | this PC (the Spark: via Caddy, port 8443) |
+| 4000 | LiteLLM (models API and `/ui` admin interface) | this PC (the Spark: via Caddy on 443) |
+| 6333 | Qdrant (dashboard: `/dashboard`) | this PC |
+| 7000 | Web panel | this PC |
+| 8000 | vLLM | this PC |
+| 9901 | MCP docs-internes | this PC (the Spark: via Caddy, `/mcp`) |
 
-### Variables de `.env`
+### `.env` variables
 
-| Variable | Rôle |
+| Variable | Role |
 |---|---|
-| `LITELLM_MASTER_KEY` | Clé admin de LiteLLM |
-| `POSTGRES_PASSWORD`, `WEBUI_SECRET_KEY` | Secrets internes |
-| `VLLM_MODEL` | Dossier du modèle dans `models/`, servi sous le nom `qwen-local` |
-| `VLLM_MAX_MODEL_LEN` | Contexte maximal par requête, en tokens |
-| `VLLM_GPU_UTIL` | Part de la VRAM réservée à vLLM (0 à 1) |
-| `VLLM_MAX_SEQS` | Nombre de requêtes traitées en parallèle |
-| `VLLM_TOOL_PARSER` | Format des appels d'outils du modèle |
-| `VLLM_EXTRA_ARGS` | Options vLLM propres au modèle |
-| `VLLM_LORA_ARGS` | Active l'adaptateur `normes` (vide tant qu'il n'est pas entraîné) |
-| `WS_DIR` | Spark uniquement : dossier des données des conteneurs (modèles, caches, bases, documents) |
-| `DOCS_DIR` | Spark uniquement : dossier des normes indexées (défaut `WS_DIR/docs-internes`). `./docs-internes` = le dossier du projet |
-| `VLLM_IMAGE` | Spark uniquement : image Docker de vLLM |
-| `VLLM_SPEC_ARGS` | Spark uniquement : décodage spéculatif MTP (vide pour le désactiver) |
-| `MCP_OUTILS_CODE` | 0 (défaut) : seulement la recherche dans les normes. 1 : ajoute des outils fichiers/commandes sur `workspace/` |
-| `SPARK_HOSTNAME`, `MCP_TOKEN` | Spark uniquement : nom du serveur et jeton d'équipe pour les normes |
-| `VLLM_API_KEY`, `VLLM_ECOUTE`, `VLLM_API_BASE` | vLLM joignable par le réseau (serveur annexe, duo) : clé, interface d'écoute, adresse vue par LiteLLM. Voir SPARK-DUO.md |
-| `DUO_*` | Duo de Spark : interface et carte du câble, adresses des deux Spark. Voir SPARK-DUO.md |
+| `LITELLM_MASTER_KEY` | LiteLLM admin key |
+| `POSTGRES_PASSWORD`, `WEBUI_SECRET_KEY` | Internal secrets |
+| `VLLM_MODEL` | Model folder in `models/`, served under the name `qwen-local` |
+| `VLLM_MAX_MODEL_LEN` | Maximum context per request, in tokens |
+| `VLLM_GPU_UTIL` | Share of the VRAM reserved for vLLM (0 to 1) |
+| `VLLM_MAX_SEQS` | Number of requests processed in parallel |
+| `VLLM_TOOL_PARSER` | The model's tool-call format |
+| `VLLM_EXTRA_ARGS` | vLLM options specific to the model |
+| `VLLM_LORA_ARGS` | Enables the `normes` adapter (empty until it is trained) |
+| `WS_DIR` | Spark only: folder for container data (models, caches, databases, documents) |
+| `DOCS_DIR` | Spark only: folder of the indexed standards (default `WS_DIR/docs-internes`). `./docs-internes` = the project folder |
+| `VLLM_IMAGE` | Spark only: vLLM Docker image |
+| `VLLM_SPEC_ARGS` | Spark only: MTP speculative decoding (empty to disable it) |
+| `MCP_OUTILS_CODE` | 0 (default): only the search in the standards. 1: adds file/command tools on `workspace/` |
+| `SPARK_HOSTNAME`, `MCP_TOKEN` | Spark only: server name and team token for the standards |
+| `VLLM_API_KEY`, `VLLM_ECOUTE`, `VLLM_API_BASE` | vLLM reachable over the network (annex server, duo): key, listening interface, address seen by LiteLLM. See SPARK-DUO.md |
+| `DUO_*` | Spark duo: cable interface and card, addresses of the two Sparks. See SPARK-DUO.md |
 
-### Fichiers sur chaque poste (créés par `installer-opencode.sh`)
+### Files on each workstation (created by `installer-opencode.sh`)
 
-| Fichier | Contenu |
+| File | Content |
 |---|---|
-| `~/.config/ia-locale/env` | Ta clé, le jeton MCP et les options hors ligne (lisible par toi seul) |
-| `~/.config/opencode/opencode.json` | Serveur, modèles, recherche dans les normes, autorisations |
-| `~/.bashrc` | Une ligne qui charge `~/.config/ia-locale/env` |
+| `~/.config/ia-locale/env` | Your key, the MCP token and the offline options (readable by you only) |
+| `~/.config/opencode/opencode.json` | Server, models, search in the standards, permissions |
+| `~/.bashrc` | One line that loads `~/.config/ia-locale/env` |
