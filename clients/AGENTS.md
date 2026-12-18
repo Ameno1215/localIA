@@ -1,18 +1,18 @@
-# Consignes pour l'agent de code
+# Instructions for the coding agent
 
-À copier à la racine de chaque projet (`cp ~/Documents/IA\ locale/clients/AGENTS.md .`), puis à compléter
-avec ce qui est propre au projet (commande de tests, conventions, dossiers à ne pas toucher).
+Copy to the root of each project (`cp ~/Documents/IA\ locale/clients/AGENTS.md .`), then complete
+with what is specific to the project (test command, conventions, folders not to touch).
 
-## Règles générales
-- Réponds toujours en français.
-- Avant toute question ou modification qui touche une norme, une convention ou une procédure interne,
-  appelle l'outil `docs-internes_rechercher_docs` et cite la source (fichier, section) dans ta réponse.
-- Lis un fichier avant de le modifier. Fais des modifications petites et ciblées.
-- Après chaque modification, lance les tests du projet et corrige jusqu'à ce qu'ils passent.
-- Une modification n'existe que si le fichier a été écrit. N'annonce jamais un changement que tu n'as pas fait.
-- Si une information manque, dis-le au lieu d'inventer.
+## General rules
+- Always answer in French. <!-- behaviour setting kept as in the original: the users work in French -->
+- Before any question or change that touches an internal standard, convention or procedure,
+  call the `docs-internes_rechercher_docs` tool and cite the source (file, section) in your answer.
+- Read a file before modifying it. Make small, targeted changes.
+- After each change, run the project's tests and fix until they pass.
+- A change only exists if the file was written. Never announce a change you did not make.
+- If information is missing, say so instead of inventing it.
 
-## Ce projet
-- Lancer les tests : `python -m pytest -q`   <!-- à adapter -->
-- Lancer l'application : `python main.py`    <!-- à adapter -->
-- Ne pas modifier : `.env`, les fichiers de données de production   <!-- à adapter -->
+## This project
+- Run the tests: `python -m pytest -q`   <!-- to adapt -->
+- Run the application: `python main.py`    <!-- to adapt -->
+- Do not modify: `.env`, production data files   <!-- to adapt -->

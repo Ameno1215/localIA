@@ -1,11 +1,11 @@
-# Réflexions
+# Reflections
 
-Idées qu'on creuse, comparaisons, pistes pas encore tranchées. Quand une réflexion aboutit, on écrit la décision dans [decisions/](../decisions/) et on met un lien ici.
+Ideas we are digging into, comparisons, leads not yet settled. When a reflection reaches a conclusion, write the decision in [decisions/](../decisions/) and link it here.
 
-Partir de [_modele.md](../_modele.md).
+Start from [_modele.md](../_modele.md).
 
-| Réflexion | Statut |
+| Reflection | Status |
 |---|---|
-| | _(aucune pour l'instant)_ |
+| | _(none for now)_ |
 
-Pistes déjà ouvertes en issues, qui pourraient avoir leur page ici : indicateur de charge par modèle (#17), modèle « auto » qui route selon la difficulté (#18), serveur annexe pour décharger les Spark.
+Leads already open as issues that could get a page here: per-model load indicator (#17), an "auto" model that routes by difficulty (#18), an annex server to offload the Sparks.
