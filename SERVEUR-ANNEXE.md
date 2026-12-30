@@ -10,16 +10,15 @@ more parallel requests, or a bigger model). the KV cache can then grow on both S
 
 ```
 Workstations ──HTTPS──> Annex server (x86, no GPU): Caddy, LiteLLM, Postgres, Open WebUI, Qdrant, MCP docs,
-                        TEI on CPU (embeddings + reranker), Prometheus, report, evaluation
+                        TEI on CPU (embeddings), Prometheus, report, evaluation
                         │  http://IP_SPARK1:8000 + VLLM_API_KEY      ▲ metrics: IP_SPARK1/2 ports 9835, 9100
                         ▼                                            │
-                  Spark 1: vLLM (Ray head) + exporters ══ QSFP cable ══ Spark 2: Ray worker + exporters
+                  Spark 1: vLLM (Ray head) + reranker + exporters ══ QSFP cable ══ Spark 2: Ray worker + exporters
 ```
 
 **Response speed.** Generation throughput does not change (it depends on the Spark's memory bandwidth, not on free
-memory). The network adds less than a millisecond per request. The only thing that slows down is the **reranker**,
-which today runs on the Spark's GPU (vLLM in pooling mode: TEI does not exist for ARM64) and moves to the server's
-CPU. See section 8 to measure and tune it.
+memory). The network adds less than a millisecond per request. The reranker stays on Spark 1, because it is far too
+slow on the server's CPU (section 8).
 
 ## 1. The server
 
@@ -75,7 +74,7 @@ In duo mode, vLLM and the exporters are on the host network: ufw protects them, 
 Spark 1:
 
 ```bash
-sudo ufw allow from <SERVER_IP> to any port 8000,9835,9100 proto tcp
+sudo ufw allow from <SERVER_IP> to any port 8000,8082,9835,9100 proto tcp     # 8082: reranker
 # The local Docker rule from SPARK-DUO.md (section 4) is no longer needed: LiteLLM and the MCP left the Spark
 sudo ufw delete allow from 172.16.0.0/12 to any port 8000 proto tcp
 sudo ufw status
@@ -228,7 +227,7 @@ nano .env
 #   IP_SPARK1=192.168.8.106
 #   IP_SPARK2=192.168.8.194
 #   VLLM_GPU_UTIL_FIXE=0.68        # duo profile: the cache is raised in 7.5, not here
-docker compose config --services     # vllm gpu-exporter node-exporter, nothing else
+docker compose config --services     # vllm tei-rerank gpu-exporter node-exporter, nothing else
 ./scripts/modeles.py utiliser "$(sed -n 's/^VLLM_PROFIL=//p' .env)" --sans-redemarrer --sans-telecharger
 grep -E "^VLLM_GPU_UTIL=" .env       # 0.68
 scp .env .env.vllm admin_spark19e5@192.168.100.11:/home/admin_spark19e5/data/ws/ia-locale-duo/
@@ -269,14 +268,26 @@ ceiling is **"free GiB ÷ 121.7" on the least free Spark** (model stopped), minu
 Disabling Ubuntu's graphical desktop on both Sparks gives back 1 to 3 GiB more:
 `sudo systemctl set-default multi-user.target` then reboot.
 
-## 8. RAG on CPU: what slows down and how to tune it
+## 8. RAG: the reranker stays on Spark 1, the rest runs on the server's CPU
 
-| Search step | Spark (before) | Server, CPU (after) |
-|---|---|---|
-| Embedding of the question (a few words) | GPU, a few ms | CPU, a few tens of ms |
-| Qdrant | a few ms | same |
-| **Reranker**: rereads `RAG_CANDIDATS` passages (20) of about 300 tokens | GPU, ~0.1 s | CPU, **in the order of 1 to a few seconds** depending on cores (estimate, to measure) |
-| Document indexing | GPU | much slower, in the background |
+Measured on 30/12 for 20 passages: **0.14 s on the Spark's GPU, 10.8 s on the server's CPU**. So the reranker stays
+on Spark 1 (`docker-compose.spark-annexe.yml`, port 8082, a few GB of GPU memory). In the server's `.env`:
+
+```bash
+RERANK_BACKEND=vllm
+RERANK_URL=http://<SPARK1_IP>:8082
+```
+
+then `docker compose build mcp-docs && docker compose up -d mcp-docs`. Embeddings stay on the server.
+To run bench phase 3 the same way, set `backend_rerank = "vllm"` and `rerank = "http://<SPARK1_IP>:8082"` in
+`[profils.serveur.rag]` of `bench/config.toml`.
+
+| Search step | Where after the cutover |
+|---|---|
+| Embedding of the question | server CPU, a few tens of ms (estimate) |
+| Qdrant | server, a few ms |
+| Reranker (`RAG_CANDIDATS` passages, 20) | Spark 1 GPU, 0.14 s |
+| Document indexing | server CPU, much slower, in the background |
 
 Answer generation is not affected. Only questions that trigger a search in the standards wait for the reranker, once
 per search.
@@ -291,18 +302,6 @@ import json,sys,statistics as s
 t=sorted(e['t_rerank_ms'] for e in map(json.loads,sys.stdin) if e.get('t_rerank_ms') is not None)[-200:]
 print(len(t),'searches  p50',t[len(t)//2],'ms  p95',t[int(len(t)*.95)],'ms')"
 ```
-
-**Tune**, from simplest to most effective:
-
-1. `TEI_THREADS`: more cores for the reranker (up to the number of physical cores minus 2).
-2. `RAG_CANDIDATS=10`: half as many passages to reread, so about twice as fast; check it on the `normes`
-   evaluation (`./scripts/evaluer.py --seulement normes`), because a good passage may no longer be reread.
-3. A GPU for the RAG, on the server or another machine on the network (even a small card: bge-m3 and the reranker fit
-   in 3 GB). Run the GPU version of TEI there, then in the server's `.env` `EMBED_URL=http://<machine>:<port>` and
-   `RERANK_URL=…` (`RAG_BACKEND=vllm` if it is vLLM in pooling mode); also change `api_base` of `bge-m3` in
-   `config/litellm.yaml` for Open WebUI.
-
-After a change: `docker compose up -d mcp-docs tei-embed tei-rerank`.
 
 ## 9. Workstations
 

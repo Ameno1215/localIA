@@ -34,6 +34,7 @@ class Pile:
     def __init__(self, r):
         self.r = r
         self.vllm = r.get("backend", "tei") == "vllm"
+        self.vllm_rerank = r.get("backend_rerank", r.get("backend", "tei")) == "vllm"
 
     def embed(self, textes):
         if self.vllm:
@@ -44,7 +45,7 @@ class Pile:
         return s, d
 
     def rerank(self, question, textes):
-        if self.vllm:
+        if self.vllm_rerank:
             s, d, _ = requete("POST", self.r["rerank"] + "/v1/rerank",
                               {"model": self.r.get("modele_rerank", "bge-reranker"), "query": question,
                                "documents": textes})

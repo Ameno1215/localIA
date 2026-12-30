@@ -14,8 +14,15 @@ x-sur-le-serveur: &sur-le-serveur
   profiles: ["sur-le-serveur-annexe"]
 
 services:
+  # Le reranker reste sur le Spark 1 (GPU) : mesuré le 30/12 à 0,14 s pour 20 passages, contre 10,8 s sur le CPU du serveur.
+  # Réseau de l'hôte pour qu'ufw s'applique (port 8082 à ouvrir au seul serveur, SERVEUR-ANNEXE.md, section 4).
+  tei-rerank:
+    network_mode: host
+    command: >
+      /models/bge-reranker-v2-m3 --served-model-name bge-reranker --runner pooling
+      --host 0.0.0.0 --port 8082 --gpu-memory-utilization 0.04 --max-model-len 8192
+
   tei-embed: *sur-le-serveur
-  tei-rerank: *sur-le-serveur
   qdrant: *sur-le-serveur
   mcp-docs: *sur-le-serveur
   litellm: *sur-le-serveur

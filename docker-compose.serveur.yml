@@ -40,6 +40,8 @@ services:
       EMBED_URL: ${EMBED_URL:-http://tei-embed}
       RERANK_URL: ${RERANK_URL:-http://tei-rerank}
       RAG_BACKEND: ${RAG_BACKEND:-tei}
+      # Reranker resté sur le Spark 1 : RERANK_BACKEND=vllm et RERANK_URL=http://<ip-spark1>:8082 dans .env
+      RERANK_BACKEND: ${RERANK_BACKEND:-}
       # Passages relus par le reranker par recherche (20 par défaut) : le levier de vitesse du RAG sur CPU
       RAG_CANDIDATS: ${RAG_CANDIDATS:-20}
       # Liens « Sources » des réponses, vus par le navigateur des utilisateurs (via Caddy)

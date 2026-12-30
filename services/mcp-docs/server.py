@@ -29,6 +29,8 @@ RERANK_URL = os.environ.get("RERANK_URL", "http://localhost:8082")
 COLLECTION = os.environ.get("COLLECTION", "docs_internes")
 # "tei" : Text Embeddings Inference (PC x86, CPU). "vllm" : vLLM en mode pooling (Spark ARM64, où TEI n'existe pas).
 RAG_BACKEND = os.environ.get("RAG_BACKEND", "tei")
+# Le reranker peut avoir un autre moteur que les embeddings (serveur annexe : reranker resté sur le Spark, en vLLM)
+RERANK_BACKEND = os.environ.get("RERANK_BACKEND", "") or RAG_BACKEND
 # Passages relus par le reranker à chaque recherche. Sur CPU (serveur annexe), sa durée croît avec ce nombre :
 # la baisser si t_rerank_ms du journal RAG est trop élevé (SERVEUR-ANNEXE.md, section 8)
 RAG_CANDIDATS = int(os.environ.get("RAG_CANDIDATS", "20"))
@@ -61,7 +63,7 @@ def embed(texts: list[str]) -> list[list[float]]:
 
 def rerank(question: str, textes: list[str]) -> list[dict]:
     """Rend [{"index": i, "score": s}] quel que soit le moteur."""
-    if RAG_BACKEND == "vllm":
+    if RERANK_BACKEND == "vllm":
         r = http.post(f"{RERANK_URL}/v1/rerank", json={"model": "bge-reranker", "query": question, "documents": textes})
         r.raise_for_status()
         return [{"index": x["index"], "score": x["relevance_score"]} for x in r.json()["results"]]
