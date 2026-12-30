@@ -1,139 +1,138 @@
-# Serveur annexe : seul vLLM sur les Spark
+# Annex server: only vLLM on the Sparks
 
-> ⚠ **Non testé.** Rien de ce document n'a encore tourné. Les fichiers Compose ont été vérifiés avec `docker compose config`,
-> la copie de l'historique et des cibles Prometheus avec un faux SSH. À valider étape par étape, avec un retour arrière
-> possible à tout moment (section 11).
+> ⚠ **Untested.** Nothing in this document has run yet. The Compose files were checked with `docker compose config`,
+> and the copy of the history and Prometheus targets with a fake SSH. Validate step by step, with a way back at any
+> time (section 11).
 
-But : sortir des Spark tout ce qui n'est pas le modèle, pour que leur mémoire aille au cache KV (contexte plus long,
-plus de requêtes en parallèle, ou un modèle plus gros). `VLLM_GPU_UTIL` passe de **0.68 à environ 0.85** sur les deux
-Spark : à peu près **+20 Gio par Spark**, donc +40 Gio de cache KV pour le duo.
+Goal: take everything that is not the model off the Sparks, so their memory goes to the KV cache (longer context,
+more parallel requests, or a bigger model). `VLLM_GPU_UTIL` goes from **0.68 to about 0.85** on both Sparks:
+roughly **+20 GiB per Spark**, so +40 GiB of KV cache for the duo.
 
 ```
-Postes ──HTTPS──> Serveur annexe (x86, sans GPU) : Caddy, LiteLLM, Postgres, Open WebUI, Qdrant, MCP docs,
-                  TEI sur CPU (embeddings + reranker), Prometheus, rapport, évaluation
-                        │  http://IP_SPARK1:8000 + VLLM_API_KEY      ▲ métriques : IP_SPARK1/2 ports 9835, 9100
+Workstations ──HTTPS──> Annex server (x86, no GPU): Caddy, LiteLLM, Postgres, Open WebUI, Qdrant, MCP docs,
+                        TEI on CPU (embeddings + reranker), Prometheus, report, evaluation
+                        │  http://IP_SPARK1:8000 + VLLM_API_KEY      ▲ metrics: IP_SPARK1/2 ports 9835, 9100
                         ▼                                            │
-                  Spark 1 : vLLM (tête Ray) + exporteurs ══ câble QSFP ══ Spark 2 : Ray worker + exporteurs
+                  Spark 1: vLLM (Ray head) + exporters ══ QSFP cable ══ Spark 2: Ray worker + exporters
 ```
 
-**Vitesse des réponses.** Le débit de génération ne change pas (il dépend de la bande passante mémoire du Spark, pas de
-la mémoire libre). Le réseau ajoute moins d'une milliseconde par requête. Le seul poste qui ralentit est le **reranker**,
-qui tourne aujourd'hui sur le GPU du Spark (vLLM en mode pooling : TEI n'existe pas en ARM64) et passe sur le CPU du
-serveur. Voir la section 8 pour le mesurer et le régler.
+**Response speed.** Generation throughput does not change (it depends on the Spark's memory bandwidth, not on free
+memory). The network adds less than a millisecond per request. The only thing that slows down is the **reranker**,
+which today runs on the Spark's GPU (vLLM in pooling mode: TEI does not exist for ARM64) and moves to the server's
+CPU. See section 8 to measure and tune it.
 
-## 1. Le serveur
+## 1. The server
 
-- Machine x86-64 Linux avec Docker et le plugin Compose, **IP fixe** sur le réseau de l'équipe (`192.168.8.x`).
-- 16 Go de RAM minimum (Open WebUI, Postgres, Qdrant, deux TEI), 8 cœurs conseillés (le reranker sur CPU en profite).
-- Disque : la taille de `WS_DIR` du Spark 1 **sans** `models/` et `cache/`, plus 25 Go (Prometheus, journaux, embeddings).
-- Pas de GPU nécessaire.
+- x86-64 Linux machine with Docker and the Compose plugin, **fixed IP** on the team network (`192.168.8.x`).
+- 16 GB of RAM minimum (Open WebUI, Postgres, Qdrant, two TEI), 8 cores recommended (the CPU reranker uses them).
+- Disk: the size of Spark 1's `WS_DIR` **without** `models/` and `cache/`, plus 25 GB (Prometheus, logs, embeddings).
+- No GPU needed.
 
-## 2. Réglages
+## 2. Settings
 
-Valeurs d'exemple : Spark 1 `192.168.8.106`, Spark 2 `192.168.8.194` (réseau de l'équipe, **pas** le câble),
-serveur `<IP_SERVEUR>` et compte `admin` (à remplacer).
+Example values: Spark 1 `192.168.8.106`, Spark 2 `192.168.8.194` (team network, **not** the cable),
+server `<SERVER_IP>` and account `admin` (replace them).
 
-| Où | Variable | Valeur |
+| Where | Variable | Value |
 |---|---|---|
-| Spark 1 | `COMPOSE_FILE` | celle d'aujourd'hui **+** `:docker-compose.spark-annexe.yml` à la fin |
-| Spark 1 | `ANNEXE_SSH` | `admin@<IP_SERVEUR>` : copie de l'historique et des cibles Prometheus, lancement de l'évaluation |
-| Spark 1 | `ANNEXE_DOSSIER` | dossier du projet sur le serveur, ex. `/home/admin/data/ws/ia-locale-annexe` |
+| Spark 1 | `COMPOSE_FILE` | today's value **+** `:docker-compose.spark-annexe.yml` at the end |
+| Spark 1 | `ANNEXE_SSH` | `admin@<SERVER_IP>`: copy of the history and Prometheus targets, evaluation launch |
+| Spark 1 | `ANNEXE_DOSSIER` | project folder on the server, e.g. `/home/admin/data/ws/ia-locale-annexe` |
 | Spark 1 | `IP_SPARK1`, `IP_SPARK2` | `192.168.8.106`, `192.168.8.194` |
-| Spark 1 | `VLLM_GPU_UTIL_FIXE` | `0.80` pour le premier démarrage, puis `0.85` (section 7) ; remplace la valeur de chaque profil |
-| Spark 1 et 2 | `VLLM_GPU_UTIL` | écrit par `modeles.py`, ne pas toucher à la main |
-| Serveur | `COMPOSE_FILE` | `docker-compose.yml:docker-compose.serveur.yml` |
-| Serveur | `WS_DIR` | son dossier de données (absolu) |
-| Serveur | `VLLM_API_BASE` | `http://192.168.8.106:8000/v1` |
-| Serveur | `VLLM_API_KEY`, `LITELLM_MASTER_KEY`, `POSTGRES_PASSWORD`, `WEBUI_SECRET_KEY`, `MCP_TOKEN` | **identiques** au Spark 1 (on copie son `.env`) |
-| Serveur | `SPARK_HOSTNAME` | le nom que les postes utilisent (section 9) |
-| Serveur | `TEI_THREADS` | cœurs par instance TEI, défaut 4 ; la moitié des cœurs du serveur est un bon départ |
+| Spark 1 | `VLLM_GPU_UTIL_FIXE` | `0.80` for the first start, then `0.85` (section 7); replaces each profile's value |
+| Spark 1 and 2 | `VLLM_GPU_UTIL` | written by `modeles.py`, do not edit by hand |
+| Server | `COMPOSE_FILE` | `docker-compose.yml:docker-compose.serveur.yml` |
+| Server | `WS_DIR` | its data folder (absolute) |
+| Server | `VLLM_API_BASE` | `http://192.168.8.106:8000/v1` |
+| Server | `VLLM_API_KEY`, `LITELLM_MASTER_KEY`, `POSTGRES_PASSWORD`, `WEBUI_SECRET_KEY`, `MCP_TOKEN` | **identical** to Spark 1 (its `.env` is copied) |
+| Server | `SPARK_HOSTNAME` | the name workstations use (section 9) |
+| Server | `TEI_THREADS` | cores per TEI instance, default 4; half of the server's cores is a good start |
 
-Le Spark 2 ne change pas (`docker-compose.spark-worker.yml`), sauf `VLLM_GPU_UTIL`, recopié depuis le Spark 1 comme
-à chaque changement de modèle.
+Spark 2 does not change (`docker-compose.spark-worker.yml`), except `VLLM_GPU_UTIL`, copied from Spark 1 as at
+every model change.
 
-## 3. Ordre de déploiement
+## 3. Deployment order
 
-Les sections 4 à 6 se font **sans couper le service**. La coupure (section 7) dure le temps de copier les données et de
-recharger le modèle : compter 15 à 30 minutes.
+Sections 4 to 6 are done **without stopping the service**. The cutover (section 7) lasts as long as copying the data
+and reloading the model: allow 15 to 30 minutes.
 
-1. Pare-feu des deux Spark : ouvrir au serveur (section 4).
-2. SSH du Spark 1 vers le serveur (section 5).
-3. Serveur : projet, `.env`, embeddings (section 6).
-4. Bascule : sauvegarde, arrêt, copie des données, démarrage du serveur puis des Spark (section 7).
-5. Vérifications, puis montée de `VLLM_GPU_UTIL_FIXE` (section 7.5).
-6. Postes : rien à faire si le nom ne change pas, sinon nouvelle adresse (section 9).
+1. Firewall on both Sparks: open it to the server (section 4).
+2. SSH from Spark 1 to the server (section 5).
+3. Server: project, `.env`, embeddings (section 6).
+4. Cutover: backup, stop, copy the data, start the server then the Sparks (section 7).
+5. Checks, then raise `VLLM_GPU_UTIL_FIXE` (section 7.5).
+6. Workstations: nothing to do if the name does not change, otherwise the new address (section 9).
 
-## 4. Pare-feu
+## 4. Firewall
 
-Le serveur joint vLLM (port 8000) et les exporteurs (9835 GPU, 9100 machine) des Spark par le réseau de l'équipe.
-En duo, vLLM et les exporteurs sont sur le réseau de l'hôte : ufw les protège, **rien d'autre ne doit les joindre**.
+The server reaches vLLM (port 8000) and the Sparks' exporters (9835 GPU, 9100 machine) over the team network.
+In duo mode, vLLM and the exporters are on the host network: ufw protects them, **nothing else must reach them**.
 
-Spark 1 :
+Spark 1:
 
 ```bash
-sudo ufw allow from <IP_SERVEUR> to any port 8000,9835,9100 proto tcp
-# La règle Docker locale de SPARK-DUO.md (section 4) ne sert plus : LiteLLM et le MCP ont quitté le Spark
+sudo ufw allow from <SERVER_IP> to any port 8000,9835,9100 proto tcp
+# The local Docker rule from SPARK-DUO.md (section 4) is no longer needed: LiteLLM and the MCP left the Spark
 sudo ufw delete allow from 172.16.0.0/12 to any port 8000 proto tcp
 sudo ufw status
 ```
 
-Spark 2 :
+Spark 2:
 
 ```bash
-sudo ufw allow from <IP_SERVEUR> to any port 9835,9100 proto tcp
+sudo ufw allow from <SERVER_IP> to any port 9835,9100 proto tcp
 ```
 
-Les règles du câble (`allow in on enp1s0f0np0`…) ne bougent pas. Ray reste fermé au réseau de l'équipe.
+The cable rules (`allow in on enp1s0f0np0`…) do not change. Ray stays closed to the team network.
 
-Un seul Spark (sans duo) : vLLM n'est pas sur le réseau de l'hôte mais publié par Docker (`VLLM_ECOUTE=0.0.0.0`), et
-**Docker contourne ufw** : le port 8000 est alors joignable par tout le réseau, protégé seulement par `VLLM_API_KEY`.
+Single Spark (no duo): vLLM is not on the host network but published by Docker (`VLLM_ECOUTE=0.0.0.0`), and
+**Docker bypasses ufw**: port 8000 is then reachable from the whole network, protected only by `VLLM_API_KEY`.
 
-Serveur : seuls 443 (API, MCP) et 8443 (Open WebUI) sont publiés sur le réseau ; LiteLLM (4000), Prometheus (9090) et
-Open WebUI en HTTP (3000) n'écoutent que sur `127.0.0.1`. Avec ufw sur le serveur, autoriser SSH avant de l'activer
-(Docker ouvre lui-même 443 et 8443).
+Server: only 443 (API, MCP) and 8443 (Open WebUI) are published on the network; LiteLLM (4000), Prometheus (9090) and
+Open WebUI over HTTP (3000) listen on `127.0.0.1` only. With ufw on the server, allow SSH before enabling it
+(Docker opens 443 and 8443 itself).
 
-⚠ Entre le serveur et le Spark 1, le trafic vers vLLM est en HTTP simple : prompts, réponses et `VLLM_API_KEY`
-circulent en clair sur le réseau de l'équipe. ufw limite qui peut parler à vLLM, pas qui peut écouter le réseau.
-Mettre le serveur sur le même commutateur que les Spark, ou ajouter plus tard un tunnel (WireGuard) si le réseau
-n'est pas de confiance.
+⚠ Between the server and Spark 1, traffic to vLLM is plain HTTP: prompts, answers and `VLLM_API_KEY` travel in
+clear on the team network. ufw limits who can talk to vLLM, not who can listen on the network. Put the server on the
+same switch as the Sparks, or add a tunnel (WireGuard) later if the network is not trusted.
 
-## 5. SSH du Spark 1 vers le serveur
+## 5. SSH from Spark 1 to the server
 
-`modeles.py` (sur le Spark 1) copie à chaque changement de modèle l'historique des profils et les cibles Prometheus
-dans `WS_DIR` du serveur, puis y lance l'évaluation fixe. Il lui faut une clé SSH **sans mot de passe** :
+At every model change, `modeles.py` (on Spark 1) copies the profile history and the Prometheus targets into the
+server's `WS_DIR`, then launches the fixed evaluation there. It needs an SSH key **without a password**:
 
 ```bash
-# Spark 1, compte admin_spark4c7c
-ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_annexe -C "spark1 -> serveur annexe"
-ssh-copy-id -i ~/.ssh/id_annexe.pub admin@<IP_SERVEUR>
+# Spark 1, account admin_spark4c7c
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_annexe -C "spark1 -> annex server"
+ssh-copy-id -i ~/.ssh/id_annexe.pub admin@<SERVER_IP>
 cat >> ~/.ssh/config <<'EOF'
-Host <IP_SERVEUR>
+Host <SERVER_IP>
   IdentityFile ~/.ssh/id_annexe
 EOF
-ssh -o BatchMode=yes admin@<IP_SERVEUR> true && echo SSH OK
+ssh -o BatchMode=yes admin@<SERVER_IP> true && echo SSH OK
 ```
 
-Le compte du serveur doit appartenir au groupe `docker` (l'évaluation lance `docker compose exec` et un conteneur de tests).
+The server account must belong to the `docker` group (the evaluation runs `docker compose exec` and a test container).
 
-## 6. Préparer le serveur (sans couper le service)
+## 6. Prepare the server (without stopping the service)
 
 ```bash
-# Serveur
+# Server
 sudo mkdir -p /home/admin/data/ws && sudo chown admin: /home/admin/data/ws
 cd /home/admin/data/ws
-git clone -b spark-duo https://github.com/Ameno1215/localIA.git ia-locale-annexe   # feat/annex-server tant que la PR #27 n'est pas fusionnée
+git clone -b spark-duo https://github.com/Ameno1215/localIA.git ia-locale-annexe   # feat/annex-server until PR #27 is merged
 cd ia-locale-annexe
 ```
 
-Copier le `.env` du Spark 1 (mêmes secrets : comptes Open WebUI, clés LiteLLM, jeton MCP et clé vLLM restent valables) :
+Copy Spark 1's `.env` (same secrets: Open WebUI accounts, LiteLLM keys, MCP token and vLLM key stay valid):
 
 ```bash
 # Spark 1
-scp /home/admin_spark4c7c/data/ws/ia-locale-duo/.env admin@<IP_SERVEUR>:/home/admin/data/ws/ia-locale-annexe/.env
+scp /home/admin_spark4c7c/data/ws/ia-locale-duo/.env admin@<SERVER_IP>:/home/admin/data/ws/ia-locale-annexe/.env
 ```
 
 ```bash
-# Serveur
+# Server
 cd /home/admin/data/ws/ia-locale-annexe
 chmod 600 .env
 sed -i 's|^COMPOSE_FILE=.*|COMPOSE_FILE=docker-compose.yml:docker-compose.serveur.yml|; s|^WS_DIR=.*|WS_DIR=/home/admin/data/ws|' .env
@@ -141,30 +140,30 @@ cat >> .env <<'EOF'
 VLLM_API_BASE=http://192.168.8.106:8000/v1
 TEI_THREADS=4
 EOF
-grep -E "^(COMPOSE_FILE|WS_DIR|VLLM_API_BASE|VLLM_API_KEY|SPARK_HOSTNAME)=" .env    # VLLM_API_KEY non vide
+grep -E "^(COMPOSE_FILE|WS_DIR|VLLM_API_BASE|VLLM_API_KEY|SPARK_HOSTNAME)=" .env    # VLLM_API_KEY not empty
 mkdir -p ../{models,data,workspace,docs-internes,logs/rag,logs/caddy,prometheus/cibles,prometheus/data,evals}
 ```
 
-Les lignes `VLLM_*` du profil et `DUO_*` venues du Spark 1 sont sans effet ici (le service `vllm` n'y démarre jamais).
+The profile's `VLLM_*` lines and the `DUO_*` lines that came from Spark 1 have no effect here (the `vllm` service never starts there).
 
-Embeddings et reranker pour TEI sur CPU (version ONNX de bge-m3, ~5 Go, internet requis ; sinon les copier depuis le PC
-de test, qui a les mêmes) :
+Embeddings and reranker for TEI on CPU (ONNX version of bge-m3, ~5 GB, internet required; otherwise copy them from
+the test PC, which has the same ones):
 
 ```bash
 ./scripts/01-telecharger-modeles.sh --serveur
 docker compose config --services     # postgres litellm tei-embed tei-rerank qdrant mcp-docs open-webui caddy node-exporter prometheus
 docker compose pull && docker compose build mcp-docs
-docker pull python:3.12-slim         # conteneur des tests de code de l'évaluation fixe
+docker pull python:3.12-slim         # container for the fixed evaluation's code tests
 ```
 
-Les poids PyTorch de bge-m3 du Spark ne suffisent pas à TEI sur CPU : ne pas les recopier.
+The Spark's PyTorch weights of bge-m3 are not enough for TEI on CPU: do not copy them.
 
-## 7. Bascule
+## 7. Cutover
 
-### 7.1 Couper l'accès, puis sauvegarder la base LiteLLM (début de la coupure)
+### 7.1 Cut access, then back up the LiteLLM database (start of the downtime)
 
-Postgres passe d'ARM à x86 : on transporte une sauvegarde logique plutôt que les fichiers de la base. On arrête d'abord
-tout ce qui écrit dedans, sinon les requêtes arrivées entre la sauvegarde et l'arrêt seraient perdues.
+Postgres moves from ARM to x86: we carry a logical backup rather than the database files. First stop everything that
+writes to it, otherwise requests arriving between the backup and the stop would be lost.
 
 ```bash
 cd /home/admin_spark4c7c/data/ws/ia-locale-duo
@@ -173,27 +172,27 @@ docker compose exec -T postgres pg_dump -U litellm -Fc litellm > ~/litellm.dump
 ls -lh ~/litellm.dump
 ```
 
-### 7.2 Arrêter et copier
+### 7.2 Stop and copy
 
 ```bash
 # Spark 1
 cd /home/admin_spark4c7c/data/ws/ia-locale-duo && docker compose down
 cd /home/admin_spark4c7c/data/ws
 sudo tar -czf ~/annexe-donnees.tgz --numeric-owner open-webui qdrant caddy prometheus logs evals data workspace docs-internes
-scp ~/annexe-donnees.tgz ~/litellm.dump admin@<IP_SERVEUR>:
+scp ~/annexe-donnees.tgz ~/litellm.dump admin@<SERVER_IP>:
 ```
 
-Ce qui part et pourquoi : `open-webui` (comptes, conversations, avis), `qdrant` (index des normes et documents déposés
-dans Open WebUI), `caddy` (**la même autorité de certification** : les postes n'ont rien à réinstaller), `prometheus`
-(un an de métriques), `logs` (historique des profils, journaux RAG et Caddy), `evals`, `data`, `workspace`,
-`docs-internes`. Pas `postgres` (sauvegarde ci-dessus), ni `models` et `cache` (restent pour vLLM).
+What goes and why: `open-webui` (accounts, conversations, feedback), `qdrant` (index of the standards and documents
+uploaded to Open WebUI), `caddy` (**the same certificate authority**: workstations have nothing to reinstall),
+`prometheus` (a year of metrics), `logs` (profile history, RAG and Caddy logs), `evals`, `data`, `workspace`,
+`docs-internes`. Not `postgres` (backup above), nor `models` and `cache` (they stay for vLLM).
 
-Le Spark 2 peut rester démarré : son `ray-worker` attend la tête.
+Spark 2 can stay up: its `ray-worker` waits for the head.
 
-### 7.3 Démarrer le serveur
+### 7.3 Start the server
 
 ```bash
-# Serveur
+# Server
 cd /home/admin/data/ws
 sudo tar -xzpf ~/annexe-donnees.tgz --numeric-owner -C /home/admin/data/ws
 cd ia-locale-annexe
@@ -204,235 +203,235 @@ docker compose up -d
 docker compose ps
 ```
 
-LiteLLM démarre même si vLLM n'est pas encore là ; Open WebUI répond déjà sur `https://<SPARK_HOSTNAME>:8443`.
+LiteLLM starts even if vLLM is not there yet; Open WebUI already answers on `https://<SPARK_HOSTNAME>:8443`.
 
-Recherche dans les normes : bge-m3 reste le même modèle, l'index Qdrant copié reste valable. Si les résultats semblent
-moins bons qu'avant, réindexer : `docker compose exec mcp-docs python ingest.py --reset` (avec le modèle démarré, pour
-les images).
+Search in the standards: bge-m3 is still the same model, so the copied Qdrant index stays valid. If results seem
+worse than before, reindex: `docker compose exec mcp-docs python ingest.py --reset` (with the model running, for
+images).
 
-### 7.4 Démarrer le modèle seul sur les Spark
+### 7.4 Start the model alone on the Sparks
 
-Spark 1, dans `.env` (le bloc « Serveur annexe » est en bas de `.env.spark.example`) :
+Spark 1, in `.env` (the "Annex server" block is at the bottom of `.env.spark.example`):
 
 ```bash
 cd /home/admin_spark4c7c/data/ws/ia-locale-duo
 nano .env
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.spark.yml:docker-compose.spark-duo.yml:docker-compose.spark-annexe.yml
-#   ANNEXE_SSH=admin@<IP_SERVEUR>
+#   ANNEXE_SSH=admin@<SERVER_IP>
 #   ANNEXE_DOSSIER=/home/admin/data/ws/ia-locale-annexe
 #   IP_SPARK1=192.168.8.106
 #   IP_SPARK2=192.168.8.194
 #   VLLM_GPU_UTIL_FIXE=0.80
-docker compose config --services     # vllm gpu-exporter node-exporter, rien d'autre
+docker compose config --services     # vllm gpu-exporter node-exporter, nothing else
 ./scripts/modeles.py utiliser "$(sed -n 's/^VLLM_PROFIL=//p' .env)" --sans-redemarrer --sans-telecharger
 grep -E "^VLLM_GPU_UTIL=" .env       # 0.80
 scp .env .env.vllm admin_spark19e5@192.168.100.11:/home/admin_spark19e5/data/ws/ia-locale-duo/
 ```
 
-Spark 2 : rétablir ses deux lignes (SPARK-DUO.md, section 5.5), puis `docker compose up -d --force-recreate`.
+Spark 2: restore its two lines (SPARK-DUO.md, section 5.5), then `docker compose up -d --force-recreate`.
 
-Spark 1 :
+Spark 1:
 
 ```bash
 docker compose up -d
-docker compose logs -f vllm          # « Available KV cache memory » doit avoir grandi, puis « Application startup complete »
-./scripts/modeles.py confirmer       # attend vLLM, note le profil (pile: serveur-annexe), copie l'historique et les cibles
-                                     # sur le serveur, puis y lance l'évaluation fixe
+docker compose logs -f vllm          # "Available KV cache memory" must have grown, then "Application startup complete"
+./scripts/modeles.py confirmer       # waits for vLLM, records the profile (stack: serveur-annexe), copies the history and targets
+                                     # to the server, then launches the fixed evaluation there
 ```
 
-### 7.5 Vérifier, puis monter la mémoire
+### 7.5 Check, then raise the memory
 
-Sur le serveur :
+On the server:
 
 ```bash
-./scripts/02-verifier-spark.sh       # 5 lignes [OK] : chat, outil, débit, embeddings, reranker
+./scripts/02-verifier-spark.sh       # 5 [OK] lines: chat, tool, throughput, embeddings, reranker
 curl -s http://127.0.0.1:9090/api/v1/targets | python3 -c "import json,sys; [print(t['labels']['job'], t['scrapeUrl'], t['health']) for t in json.load(sys.stdin)['data']['activeTargets']]"
-                                     # vllm, gpu, machine, spark2, tei, qdrant, serveur : toutes « up »
+                                     # vllm, gpu, machine, spark2, tei, qdrant, serveur: all "up"
 ```
 
-Puis une question dans Open WebUI et une recherche dans les normes depuis OpenCode.
+Then one question in Open WebUI and a search in the standards from OpenCode.
 
-Monter ensuite `VLLM_GPU_UTIL_FIXE` par paliers (0.80, puis 0.85), avec à chaque palier : `utiliser … --sans-redemarrer`,
-copie du `.env` sur le Spark 2, redémarrage (7.4). Avant de monter, regarder la mémoire libre des deux Spark, modèle
-arrêté : `free -g` (colonne `available`). Le plafond est **« Gio libres ÷ 121,7 » sur le Spark le moins libre**, moins une
-marge de 3 à 4 Gio. Avec ~110 Gio libres (ce que montrait le Spark 2), 0.85 laisse ~6 Gio de marge et 0.88 ~3 Gio.
-Désactiver le bureau graphique d'Ubuntu sur les deux Spark rend 1 à 3 Gio de plus :
-`sudo systemctl set-default multi-user.target` puis redémarrer.
+Then raise `VLLM_GPU_UTIL_FIXE` in steps (0.80, then 0.85), and at each step: `utiliser … --sans-redemarrer`,
+copy the `.env` to Spark 2, restart (7.4). Before raising, look at the free memory of both Sparks with the model
+stopped: `free -g` (`available` column). The ceiling is **"free GiB ÷ 121.7" on the least free Spark**, minus a margin
+of 3 to 4 GiB. With ~110 GiB free (what Spark 2 showed), 0.85 leaves ~6 GiB of margin and 0.88 ~3 GiB.
+Disabling Ubuntu's graphical desktop on both Sparks gives back 1 to 3 GiB more:
+`sudo systemctl set-default multi-user.target` then reboot.
 
-## 8. Le RAG sur CPU : ce qui ralentit et comment régler
+## 8. RAG on CPU: what slows down and how to tune it
 
-| Étape d'une recherche | Spark (avant) | Serveur, CPU (après) |
+| Search step | Spark (before) | Server, CPU (after) |
 |---|---|---|
-| Embedding de la question (quelques mots) | GPU, quelques ms | CPU, quelques dizaines de ms |
-| Qdrant | quelques ms | pareil |
-| **Reranker** : relit `RAG_CANDIDATS` passages (20) d'environ 300 jetons | GPU, ~0,1 s | CPU, **de l'ordre de 1 à quelques secondes** selon les cœurs (estimation, à mesurer) |
-| Indexation de documents | GPU | nettement plus lente, en arrière-plan |
+| Embedding of the question (a few words) | GPU, a few ms | CPU, a few tens of ms |
+| Qdrant | a few ms | same |
+| **Reranker**: rereads `RAG_CANDIDATS` passages (20) of about 300 tokens | GPU, ~0.1 s | CPU, **in the order of 1 to a few seconds** depending on cores (estimate, to measure) |
+| Document indexing | GPU | much slower, in the background |
 
-La génération des réponses n'est pas concernée. Seules les questions qui déclenchent une recherche dans les normes
-attendent le reranker, une fois par recherche.
+Answer generation is not affected. Only questions that trigger a search in the standards wait for the reranker, once
+per search.
 
-**Mesurer.** Le journal RAG note chaque durée (`t_embed_ms`, `t_rerank_ms`, `t_total_ms`) : comparer avant et après la
-bascule.
+**Measure.** The RAG log records each duration (`t_embed_ms`, `t_rerank_ms`, `t_total_ms`): compare before and after
+the cutover.
 
 ```bash
-# Serveur : p50 et p95 du reranker sur les dernières recherches
+# Server: p50 and p95 of the reranker over the latest searches
 cat ../logs/rag/rag-*.jsonl | python3 -c "
 import json,sys,statistics as s
 t=sorted(e['t_rerank_ms'] for e in map(json.loads,sys.stdin) if e.get('t_rerank_ms') is not None)[-200:]
-print(len(t),'recherches  p50',t[len(t)//2],'ms  p95',t[int(len(t)*.95)],'ms')"
+print(len(t),'searches  p50',t[len(t)//2],'ms  p95',t[int(len(t)*.95)],'ms')"
 ```
 
-**Régler**, du plus simple au plus efficace :
+**Tune**, from simplest to most effective:
 
-1. `TEI_THREADS` : plus de cœurs pour le reranker (jusqu'au nombre de cœurs physiques moins 2).
-2. `RAG_CANDIDATS=10` : deux fois moins de passages à relire, donc environ deux fois plus rapide ; à vérifier sur
-   l'évaluation `normes` (`./scripts/evaluer.py --seulement normes`), car un bon passage peut ne plus être relu.
-3. Un GPU pour le RAG, sur le serveur ou une autre machine du réseau (même une petite carte : bge-m3 et le reranker
-   tiennent en 3 Go). Y lancer TEI en version GPU, puis dans le `.env` du serveur `EMBED_URL=http://<machine>:<port>` et
-   `RERANK_URL=…` (`RAG_BACKEND=vllm` si c'est vLLM en mode pooling) ; changer aussi `api_base` de `bge-m3` dans
-   `config/litellm.yaml` pour Open WebUI.
+1. `TEI_THREADS`: more cores for the reranker (up to the number of physical cores minus 2).
+2. `RAG_CANDIDATS=10`: half as many passages to reread, so about twice as fast; check it on the `normes`
+   evaluation (`./scripts/evaluer.py --seulement normes`), because a good passage may no longer be reread.
+3. A GPU for the RAG, on the server or another machine on the network (even a small card: bge-m3 and the reranker fit
+   in 3 GB). Run the GPU version of TEI there, then in the server's `.env` `EMBED_URL=http://<machine>:<port>` and
+   `RERANK_URL=…` (`RAG_BACKEND=vllm` if it is vLLM in pooling mode); also change `api_base` of `bge-m3` in
+   `config/litellm.yaml` for Open WebUI.
 
-Après un changement : `docker compose up -d mcp-docs tei-embed tei-rerank`.
+After a change: `docker compose up -d mcp-docs tei-embed tei-rerank`.
 
-## 9. Les postes
+## 9. Workstations
 
-- **Le nom ne change pas** (recommandé) : si `SPARK_HOSTNAME` est un nom DNS (`spark1.lan`), le faire pointer sur
-  l'IP du serveur. Caddy y présente un certificat signé par la même autorité (dossier `caddy` copié) : rien à faire sur
-  les postes.
-- **Le nom change** (ou c'était l'IP du Spark) : mettre le nouveau nom dans `SPARK_HOSTNAME` du serveur,
-  `docker compose up -d caddy mcp-docs`, puis sur chaque poste relancer
-  `installer-opencode.sh --serveur https://<serveur> … --mcp https://<serveur>/mcp` (GUIDE, section 8) et donner la
-  nouvelle adresse d'Open WebUI. L'autorité de certification reste la même.
+- **The name does not change** (recommended): if `SPARK_HOSTNAME` is a DNS name (`spark1.lan`), point it at the
+  server's IP. Caddy presents a certificate signed by the same authority (the `caddy` folder was copied): nothing to
+  do on the workstations.
+- **The name changes** (or it was Spark 1's IP): put the new name in the server's `SPARK_HOSTNAME`,
+  `docker compose up -d caddy mcp-docs`, then on each workstation rerun
+  `installer-opencode.sh --serveur https://<server> … --mcp https://<server>/mcp` (GUIDE, section 8) and give the
+  new Open WebUI address. The certificate authority stays the same.
 
-## 10. Journaux, métriques, évaluations
+## 10. Logs, metrics, evaluations
 
-Tout ce qui servait à comparer les modèles est désormais **sur le serveur**, dans son `WS_DIR` :
+Everything used to compare models is now **on the server**, in its `WS_DIR`:
 
-| Donnée | Écrit par | Où |
+| Data | Written by | Where |
 |---|---|---|
-| Historique des profils (`profils.jsonl`, champ `pile`) | `modeles.py` sur le Spark 1, copié par SSH | `logs/profils.jsonl` (les deux machines) |
-| Cibles Prometheus (`vllm.json`, `spark1.json`, `spark2.json`) | `modeles.py` sur le Spark 1, copiées par SSH | `prometheus/cibles/` |
-| Métriques vLLM, GPU et machine des deux Spark, TEI, Qdrant, serveur | Prometheus du serveur | `prometheus/data` (historique du Spark recopié) |
-| Requêtes LiteLLM, avis Open WebUI, journal RAG, accès Caddy | services du serveur | comme avant |
-| Évaluations fixes | `evaluer.py`, lancé sur le serveur | `evals/` |
+| Profile history (`profils.jsonl`, `pile` field) | `modeles.py` on Spark 1, copied over SSH | `logs/profils.jsonl` (both machines) |
+| Prometheus targets (`vllm.json`, `spark1.json`, `spark2.json`) | `modeles.py` on Spark 1, copied over SSH | `prometheus/cibles/` |
+| vLLM, GPU and machine metrics of both Sparks, TEI, Qdrant, server | the server's Prometheus | `prometheus/data` (the Spark's history was copied) |
+| LiteLLM requests, Open WebUI feedback, RAG log, Caddy access | server services | as before |
+| Fixed evaluations | `evaluer.py`, run on the server | `evals/` |
 
-- **Rapport par profil** : sur le serveur, `./scripts/rapport-modeles.py --depuis 2026-11-01`.
-- **Évaluation** : lancée sur le serveur par `modeles.py confirmer` (par SSH). À la main, sur le serveur :
-  `./scripts/evaluer.py` (le profil est lu dans l'historique, jamais dans le `VLLM_PROFIL` copié du Spark 1).
-- **Prometheus** : `http://127.0.0.1:9090` sur le serveur (tunnel : `ssh -L 9090:127.0.0.1:9090 admin@<IP_SERVEUR>`).
-  Les cibles vLLM portent maintenant `pile="serveur-annexe"` : comparer avant et après la bascule, par exemple
+- **Per-profile report**: on the server, `./scripts/rapport-modeles.py --depuis 2026-11-01`.
+- **Evaluation**: launched on the server by `modeles.py confirmer` (over SSH). By hand, on the server:
+  `./scripts/evaluer.py` (the profile is read from the history, never from the `VLLM_PROFIL` copied from Spark 1).
+- **Prometheus**: `http://127.0.0.1:9090` on the server (tunnel: `ssh -L 9090:127.0.0.1:9090 admin@<SERVER_IP>`).
+  The vLLM targets now carry `pile="serveur-annexe"`: compare before and after the cutover, for example
   `histogram_quantile(0.95, sum by (le, pile) (rate(vllm:time_to_first_token_seconds_bucket[1h])))`.
-- **Historique Prometheus** : les séries des Spark gardent leurs noms de job (`vllm`, `gpu`, `machine`, `spark2`) ;
-  seul le label `instance` change (IP au lieu du nom de conteneur). Les embeddings passent du job `vllm-pooling` au job `tei`.
-- Si la copie SSH a échoué (message ⚠ de `modeles.py`), Prometheus sur le serveur ne connaît pas le nouveau profil :
-  corriger SSH, puis `./scripts/modeles.py confirmer --sans-eval` sur le Spark 1.
+- **Prometheus history**: the Sparks' series keep their job names (`vllm`, `gpu`, `machine`, `spark2`);
+  only the `instance` label changes (IP instead of container name). Embeddings move from job `vllm-pooling` to job `tei`.
+- If the SSH copy failed (⚠ message from `modeles.py`), the server's Prometheus does not know the new profile:
+  fix SSH, then `./scripts/modeles.py confirmer --sans-eval` on Spark 1.
 
-## 11. Revenir en arrière
+## 11. Rolling back
 
-Les données du Spark 1 n'ont pas été effacées : on peut revenir à la pile complète sur le Spark 1 à tout moment.
-Ce qui a été écrit sur le serveur depuis la bascule (conversations, nouvelles clés, métriques) y reste ; le recopier
-dans l'autre sens si besoin (même méthode, section 7).
+Spark 1's data was not erased: you can return to the full stack on Spark 1 at any time.
+What was written on the server since the cutover (conversations, new keys, metrics) stays there; copy it back the
+other way if needed (same method, section 7).
 
 ```bash
-# Serveur
+# Server
 cd /home/admin/data/ws/ia-locale-annexe && docker compose down
-# Spark 1 : retirer « :docker-compose.spark-annexe.yml » de COMPOSE_FILE, commenter ANNEXE_SSH et VLLM_GPU_UTIL_FIXE
+# Spark 1: remove ":docker-compose.spark-annexe.yml" from COMPOSE_FILE, comment out ANNEXE_SSH and VLLM_GPU_UTIL_FIXE
 cd /home/admin_spark4c7c/data/ws/ia-locale-duo && nano .env
-./scripts/modeles.py utiliser "$(sed -n 's/^VLLM_PROFIL=//p' .env)" --sans-redemarrer --sans-telecharger   # remet 0.68
+./scripts/modeles.py utiliser "$(sed -n 's/^VLLM_PROFIL=//p' .env)" --sans-redemarrer --sans-telecharger   # puts 0.68 back
 scp .env .env.vllm admin_spark19e5@192.168.100.11:/home/admin_spark19e5/data/ws/ia-locale-duo/
-# Spark 2 : rétablir ses deux lignes (SPARK-DUO.md 5.5), docker compose up -d --force-recreate
+# Spark 2: restore its two lines (SPARK-DUO.md 5.5), docker compose up -d --force-recreate
 # Spark 1
 docker compose up -d && ./scripts/modeles.py confirmer --sans-eval
 sudo ufw allow from 172.16.0.0/12 to any port 8000 proto tcp
 ```
 
-## 12. Dépannage
+## 12. Troubleshooting
 
-| Symptôme | Cause et solution |
+| Symptom | Cause and fix |
 |---|---|
-| `required variable VLLM_API_BASE is missing` à toute commande `docker compose` du serveur | `VLLM_API_BASE` absent du `.env` du serveur (section 6) |
-| Open WebUI ou OpenCode : erreur 500 / `Connection refused` vers le modèle | Depuis le serveur : `curl -s -H "Authorization: Bearer <VLLM_API_KEY>" http://192.168.8.106:8000/v1/models`. Échec : ufw du Spark 1 (section 4) ou vLLM arrêté. `401` : `VLLM_API_KEY` différente entre serveur et Spark |
-| Prometheus : cible `vllm`, `gpu` ou `machine` « down » | ufw (section 4) ; `spark1.json` vide : relancer `modeles.py confirmer --sans-eval` sur le Spark 1 avec `ANNEXE_SSH` et `IP_SPARK1` remplis |
-| Cible `spark2` « down » | ufw du Spark 2 (section 4), ou `IP_SPARK2` = IP du câble au lieu du réseau de l'équipe |
-| `⚠ Copie vers le serveur annexe impossible` | `ssh -o BatchMode=yes admin@<IP_SERVEUR> true` depuis le Spark 1 (section 5) ; `ANNEXE_DOSSIER` doit contenir le `.env` du serveur |
-| `tei-embed` redémarre en boucle | bge-m3 sans version ONNX : `./scripts/01-telecharger-modeles.sh --serveur` |
-| Recherches dans les normes lentes | Section 8 |
-| `Free memory on device … less than desired GPU memory utilization` | `VLLM_GPU_UTIL_FIXE` trop haut pour l'un des Spark : redescendre d'un palier (section 7.5), vider le cache disque (SPARK-DUO.md, section 9) |
-| Qdrant ne démarre pas, ou collections vides après la copie | Le format de stockage n'est pas garanti entre ARM et x86. Normes : `docker compose exec mcp-docs python ingest.py --reset`. Documents déposés dans Open WebUI : réglages admin → Documents → « Reindex Knowledge Base Vectors » |
-| Panneau web (port 7000) vide sur le Spark 1 | Normal : il ne voit plus que vLLM et les exporteurs. Le lancer sur le serveur (`./scripts/panneau.sh`, tunnel SSH vers son port 7000) |
-| `pg_restore` : erreurs « already exists » | LiteLLM a démarré avant la restauration et a créé ses tables : `docker compose down`, vider `WS_DIR/postgres` du serveur, refaire 7.3 |
+| `required variable VLLM_API_BASE is missing` on any `docker compose` command on the server | `VLLM_API_BASE` missing from the server's `.env` (section 6) |
+| Open WebUI or OpenCode: error 500 / `Connection refused` to the model | From the server: `curl -s -H "Authorization: Bearer <VLLM_API_KEY>" http://192.168.8.106:8000/v1/models`. Fails: Spark 1's ufw (section 4) or vLLM stopped. `401`: `VLLM_API_KEY` differs between server and Spark |
+| Prometheus: `vllm`, `gpu` or `machine` target "down" | ufw (section 4); empty `spark1.json`: rerun `modeles.py confirmer --sans-eval` on Spark 1 with `ANNEXE_SSH` and `IP_SPARK1` filled in |
+| `spark2` target "down" | Spark 2's ufw (section 4), or `IP_SPARK2` = cable IP instead of the team network |
+| `⚠ Copie vers le serveur annexe impossible` | `ssh -o BatchMode=yes admin@<SERVER_IP> true` from Spark 1 (section 5); `ANNEXE_DOSSIER` must contain the server's `.env` |
+| `tei-embed` restarts in a loop | bge-m3 without ONNX version: `./scripts/01-telecharger-modeles.sh --serveur` |
+| Slow searches in the standards | Section 8 |
+| `Free memory on device … less than desired GPU memory utilization` | `VLLM_GPU_UTIL_FIXE` too high for one of the Sparks: go down one step (section 7.5), drop the disk cache (SPARK-DUO.md, section 9) |
+| Qdrant does not start, or collections empty after the copy | The storage format is not guaranteed between ARM and x86. Standards: `docker compose exec mcp-docs python ingest.py --reset`. Documents uploaded to Open WebUI: admin settings → Documents → "Reindex Knowledge Base Vectors" |
+| Web panel (port 7000) empty on Spark 1 | Normal: it now only sees vLLM and the exporters. Run it on the server (`./scripts/panneau.sh`, SSH tunnel to its port 7000) |
+| `pg_restore`: "already exists" errors | LiteLLM started before the restore and created its tables: `docker compose down`, empty the server's `WS_DIR/postgres`, redo 7.3 |
 
-## 13. Tester l'architecture et la comparer à la référence du 10/12
+## 13. Test the architecture and compare it to the 10/12 reference
 
-La référence est la campagne du duo du 10/12/2026 (toute la pile sur le Spark 1) : réglages dans
-`config/references/duo-20261210.env`, résultats archivés sur le Spark 1 dans `/data/ws/reference-duo-20261210/`.
-On rejoue **la même campagne** (`--protocole reference`, phases 1 à 3 et 6) depuis le serveur, avec le profil de banc
-`serveur` de `bench/config.toml` : mêmes paliers et mêmes seuils que le profil `spark`, vLLM joint par le réseau de
-l'équipe, TEI sur CPU, journaux des Spark relevés par ssh. Trois essais, un seul changement à la fois :
+The reference is the duo campaign of 10/12/2026 (whole stack on Spark 1): settings in
+`config/references/duo-20261210.env`, results archived on Spark 1 in `/data/ws/reference-duo-20261210/`.
+We replay **the same campaign** (`--protocole reference`, phases 1 to 3 and 6) from the server, with the `serveur`
+bench profile of `bench/config.toml`: same steps and thresholds as the `spark` profile, vLLM reached over the team
+network, TEI on CPU, Spark logs collected over ssh. Three runs, one change at a time:
 
-| Essai | Pile | Réglages vLLM | Ce qu'il mesure |
+| Run | Stack | vLLM settings | What it measures |
 |---|---|---|---|
-| A | tout sur le Spark 1 | référence du 10/12 | déjà fait |
-| B | serveur annexe | **identiques à A** (`VLLM_GPU_UTIL_FIXE=0.68`, `--kv-cache-memory` 12 Gio) | le coût du réseau et du RAG sur CPU |
-| C | serveur annexe | cache KV agrandi (13.3) | le gain de la mémoire libérée |
+| A | everything on Spark 1 | 10/12 reference | already done |
+| B | annex server | **identical to A** (`VLLM_GPU_UTIL_FIXE=0.68`, `--kv-cache-memory` 12 GiB) | the cost of the network and of the CPU RAG |
+| C | annex server | bigger KV cache (13.3) | the gain from the freed memory |
 
-### 13.1 Le serveur seul (rien ne change sur les Spark)
+### 13.1 The server alone (nothing changes on the Sparks)
 
-À faire pendant que les Spark servent ou sont en réglage.
+Do this while the Sparks are serving or being tuned.
 
-1. Sections 1, 2 et 6. Pour un essai à blanc, un `.env` neuf suffit (secrets générés) ; celui du Spark 1 ne sert qu'à la bascule.
-2. `docker compose up -d`, puis `docker compose ps` : tout est `healthy`. Open WebUI répond sur `https://<serveur>:8443` ;
-   les questions au modèle échouent (le serveur ne joint pas encore vLLM), c'est normal.
-3. Mettre dans `WS_DIR/docs-internes` les mêmes documents que sur le Spark 1 (dont la spécification GlobalPlatform :
-   les questions du rappel@5 portent dessus), puis indexer : `docker compose exec mcp-docs python ingest.py --reset`.
-   Noter la durée : sur CPU, elle est bien plus longue que sur le Spark.
-4. **Phase 3 (RAG) sur le serveur**, sans vLLM :
+1. Sections 1, 2 and 6. For a dry run, a fresh `.env` is enough (generated secrets); Spark 1's is only for the cutover.
+2. `docker compose up -d`, then `docker compose ps`: everything is `healthy`. Open WebUI answers on `https://<server>:8443`;
+   questions to the model fail (the server does not reach vLLM yet), which is normal.
+3. Put the same documents in `WS_DIR/docs-internes` as on Spark 1 (including the GlobalPlatform specification:
+   the recall@5 questions are about it), then index: `docker compose exec mcp-docs python ingest.py --reset`.
+   Note the duration: on CPU it is much longer than on the Spark.
+4. **Phase 3 (RAG) on the server**, without vLLM:
    ```bash
    docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag --profil serveur
    ```
-   Comparer au JSON de la phase 3 de la référence : latences d'embedding, de rerank (objectif p95 < 500 ms à
-   50 candidats) et de Qdrant, rappel@5. C'est le seul poste qui doit se dégrader. S'il est loin de l'objectif :
-   section 8 (`TEI_THREADS`, `RAG_CANDIDATS`, petit GPU), et le savoir **avant** la bascule.
+   Compare with the reference's phase 3 JSON: embedding, rerank (target p95 < 500 ms at 50 candidates) and Qdrant
+   latencies, recall@5. This is the only item that should get worse. If it is far from the target:
+   section 8 (`TEI_THREADS`, `RAG_CANDIDATS`, small GPU), and find out **before** the cutover.
 
-### 13.2 Essai B : même vLLM, pile sur le serveur
+### 13.2 Run B: same vLLM, stack on the server
 
-Après la fin des réglages sur les Spark, dans un créneau où personne ne s'en sert.
+After tuning on the Sparks is finished, in a slot when nobody uses them.
 
-1. Sections 4, 5 et 7.1 à 7.4, en gardant `VLLM_GPU_UTIL_FIXE=0.68` et le profil `qwen3.8-flash-next-nvfp4-duo`
-   (le même qu'en A).
-2. Autoriser la clé ssh **du serveur** sur les deux comptes des Spark (le banc relance vLLM et relève les journaux par
-   ssh, sur le réseau de l'équipe) :
+1. Sections 4, 5 and 7.1 to 7.4, keeping `VLLM_GPU_UTIL_FIXE=0.68` and the profile `qwen3.8-flash-next-nvfp4-duo`
+   (the same as in A).
+2. Authorize the **server's** ssh key on both Spark accounts (the bench restarts vLLM and collects logs over ssh,
+   on the team network):
    ```bash
-   # Serveur
+   # Server
    ssh-copy-id admin_spark4c7c@192.168.8.106 && ssh-copy-id admin_spark19e5@192.168.8.194
    ```
-3. Vérifications de la section 7.5, puis même commit des deux côtés : `git log --oneline -1` sur le serveur et sur
-   le Spark 1 (la campagne le note aussi, journaux `version` et `spark1-version`).
-4. Comme pour A : redémarrer les deux Spark, relancer le duo, puis sur le serveur, dans `tmux` :
+3. Checks from section 7.5, then the same commit on both sides: `git log --oneline -1` on the server and on
+   Spark 1 (the campaign also notes it, `version` and `spark1-version` logs).
+4. As for A: restart both Sparks, relaunch the duo, then on the server, in `tmux`:
    ```bash
    python3 -m bench campagne --profil serveur --protocole reference --phases 1-3,6
    ```
-   La phase 0 (câble) ne dépend pas du serveur : inutile de la rejouer. Si la sonde de démarrage reste lente après
-   les relances (⚠ dans le bilan), l'essai n'est pas comparable : le refaire.
+   Phase 0 (cable) does not depend on the server: no need to replay it. If the startup probe stays slow after the
+   restarts (⚠ in the summary), the run is not comparable: redo it.
 
-Attendu : phase 1 et phase 2 au niveau de A (le réseau ajoute moins d'une milliseconde par requête), phase 3 plus lente.
+Expected: phase 1 and phase 2 at A's level (the network adds less than a millisecond per request), phase 3 slower.
 
-### 13.3 Essai C : plus de cache KV
+### 13.3 Run C: more KV cache
 
-Le profil de référence fixe le cache KV à 12 Gio avec `--kv-cache-memory 12884901888` : tant que cette option est là,
-monter `VLLM_GPU_UTIL_FIXE` ne grandit pas le cache. Pour profiter de la mémoire libérée, augmenter `--kv-cache-memory`
-dans le profil (par paliers, par exemple 24 puis 32 Gio), en vérifiant avant chaque palier la mémoire libre des deux
-Spark (section 7.5) et, au démarrage, la ligne `KV cache` de vLLM. Puis rejouer la campagne comme en 13.2.
+The reference profile fixes the KV cache at 12 GiB with `--kv-cache-memory 12884901888`: as long as that option is
+there, raising `VLLM_GPU_UTIL_FIXE` does not grow the cache. To use the freed memory, increase `--kv-cache-memory`
+in the profile (in steps, for example 24 then 32 GiB), checking before each step the free memory of both Sparks
+(section 7.5) and, at startup, vLLM's `KV cache` line. Then replay the campaign as in 13.2.
 
-Attendu : moins de préemptions et un meilleur genou à 16 clients en 64K (phase 1) et à 30–45 développeurs (phase 2).
+Expected: fewer preemptions and a better knee at 16 clients in 64K (phase 1) and at 30–45 developers (phase 2).
 
-### 13.4 Comparer
+### 13.4 Compare
 
-- `python3 -m bench rapport --profil serveur` donne le go / no-go de B (puis de C), à mettre à côté de celui de A
-  (archivé sur le Spark 1).
-- Chiffres à reprendre de A : à 32K en mode cache, 1 client 32,4 tok/s et TTFT p95 0,8 s ; 8 clients 113 tok/s
-  cumulés et TTFT p95 2,5 s.
-- Écart de mesure : la même config rejouée varie de plusieurs pour cent (bench/README.md, protocole de référence).
-  Un écart B − A de cet ordre n'est pas un effet du serveur ; jouer B deux fois si la différence compte.
-- Garder la config de chaque essai comme pour A : copie du `.env` du serveur et du Spark 1 sans les secrets dans
-  `config/references/` (par exemple `annexe-<date>.env`). Les résultats restent hors du dépôt (il est public).
+- `python3 -m bench rapport --profil serveur` gives the go / no-go of B (then C), to put next to A's
+  (archived on Spark 1).
+- Figures to take from A: at 32K in cache mode, 1 client 32.4 tok/s and TTFT p95 0.8 s; 8 clients 113 tok/s
+  combined and TTFT p95 2.5 s.
+- Measurement spread: the same config replayed varies by several percent (bench/README.md, reference protocol).
+  A B − A gap of that size is not an effect of the server; play B twice if the difference matters.
+- Keep each run's config as for A: copy of the server's and Spark 1's `.env` without the secrets in
+  `config/references/` (for example `annexe-<date>.env`). Results stay out of the repo (it is public).
