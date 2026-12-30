@@ -97,7 +97,7 @@ sequenceDiagram
 
 ## Lead: the annex server (untested)
 
-Idea: move everything that is not the model to an x86 PC or server without a GPU, to leave the Sparks' memory to vLLM. Embeddings and reranker go back to CPU (TEI). See `docker-compose.serveur.yml`, the appendix of [SPARK-DUO.md](../../SPARK-DUO.md) and the detailed page [cible-serveur-annexe.md](cible-serveur-annexe.md).
+Idea: move everything that is not the model to an x86 PC or server without a GPU, to leave the Sparks' memory to vLLM. Embeddings and reranker go back to CPU (TEI). How-to: [SERVEUR-ANNEXE.md](../../SERVEUR-ANNEXE.md) (`docker-compose.serveur.yml` on the server, `docker-compose.spark-annexe.yml` on Spark 1); detailed page: [cible-serveur-annexe.md](cible-serveur-annexe.md). Prometheus, the report and the evaluation also move to the server; the Sparks keep vLLM and their exporters (ports 8000, 9835, 9100 open to the server only).
 
 ```mermaid
 flowchart LR

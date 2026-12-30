@@ -16,7 +16,7 @@ Workstations ──HTTPS──> Spark 1: Caddy, Open WebUI, LiteLLM, Postgres, Q
                         Spark 2: ray-worker (other half of the model), nothing else
 ```
 
-An annex server to offload Spark 1 remains possible later (appendix at the end of this document), but it is not necessary.
+An annex server can offload Spark 1 of everything except vLLM: [SERVEUR-ANNEXE.md](SERVEUR-ANNEXE.md) (untested).
 
 ## 1. Why the duo
 
@@ -415,41 +415,6 @@ In `mp` mode, Spark 2 launches its own `vllm serve --headless` with **exactly** 
 
 ---
 
-## Appendix: annex server (set aside, untested)
+## Appendix: annex server
 
-Initial idea, put on hold: move everything that is not the model (LiteLLM, Open WebUI, embeddings, databases, MCP, Caddy) off the Sparks to an ordinary x86 machine, to give their memory back to the model. **Nothing in this appendix has run.**
-
-What each service takes on Spark 1 (order of magnitude, to confirm with `docker stats` and `free -g`):
-
-| Service | Memory | Can it leave? |
-|---|---|---|
-| Embeddings + reranker (TEI) | ~10 GB reserved + 2–4 GB of processes | Yes: on the server, TEI on CPU |
-| Open WebUI | 1–2 GB | Yes |
-| LiteLLM + Postgres | 1–2 GB | Yes |
-| Qdrant, MCP docs, Caddy | < 1 GB each | Yes |
-| Ubuntu's graphical desktop (DGX OS) | 1–3 GB | Disable it: `sudo systemctl set-default multi-user.target` then reboot |
-| vLLM | the rest | No: it is the model |
-
-Expected gain: 15 to 20 GB given back to the model on Spark 1.
-
-**The server:** an ordinary x86 Linux machine with Docker, no GPU, 16 GB of RAM and 4 cores (embeddings on CPU slow down indexing, not search).
-
-Setup:
-1. **On the server:** clone the project, `./scripts/preparer-env-spark.sh <server-name> <data-folder>`, then in its `.env`:
-   ```bash
-   COMPOSE_FILE=docker-compose.yml:docker-compose.serveur.yml
-   VLLM_API_BASE=http://spark1.lan:8000/v1   # Spark 1 (alone or duo head)
-   VLLM_API_KEY=<the same key as on Spark 1>
-   ```
-2. **Copy the embeddings** (`bge-m3`, `bge-reranker-v2-m3`) from Spark 1's `WS_DIR/models`.
-3. **Take over the data**: stop Spark 1's stack, copy `postgres/`, `open-webui/`, `qdrant/` and `docs-internes/` from its `WS_DIR` to the server's, then rerun the indexing.
-4. **Start the server:** `docker compose up -d` (the `vllm` service is never launched there).
-5. **On Spark 1:** `VLLM_ECOUTE=0.0.0.0` in the `.env` (unnecessary in duo mode), then start only the model: `docker compose down && docker compose up -d vllm`. Raise `VLLM_GPU_UTIL` in steps. Firewall: `sudo ufw allow from <server-ip> to any port 8000 proto tcp`.
-6. **Workstations:** they now target the server; distribute Caddy's new certificate (section 8 of the GUIDE) and rerun `installer-opencode.sh --serveur https://<server> …`.
-
-```
-Workstations ──HTTPS──> Annex server: Caddy, LiteLLM, Postgres, Open WebUI, Qdrant, MCP, TEI (CPU)
-                              │  http://spark1:8000 + VLLM_API_KEY
-                              ▼
-                        Spark 1: vLLM (Ray head) ══ QSFP cable ══ Spark 2: Ray worker
-```
+Move everything that is not the model (LiteLLM, Open WebUI, embeddings, databases, MCP, Caddy, Prometheus) off the Sparks to an ordinary x86 machine, to raise `VLLM_GPU_UTIL` from 0.68 to about 0.85: see [SERVEUR-ANNEXE.md](SERVEUR-ANNEXE.md) (⚠ untested).

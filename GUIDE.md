@@ -410,13 +410,13 @@ The weights are downloaded with internet, then everything runs offline. A LoRA t
 ### Later
 
 - **Second Spark:** two ways to use it, detailed in [SPARK-DUO.md](SPARK-DUO.md). Either a full model on each Spark (uncomment the second `qwen-local` entry in `config/litellm.yaml`, LiteLLM spreads the load), or a single larger model split across both, linked by the QSFP cable.
-- **Annex server:** LiteLLM, Open WebUI, embeddings, databases and MCP can run on an x86 machine without a GPU, to give 15 to 20 GB of memory back to the model (appendix of [SPARK-DUO.md](SPARK-DUO.md), set aside and untested).
+- **Annex server:** LiteLLM, Open WebUI, embeddings, databases, MCP and Prometheus can run on an x86 machine without a GPU, to give about 20 GB of memory back to the model on each Spark ([SERVEUR-ANNEXE.md](SERVEUR-ANNEXE.md), untested).
 - **Closed network:** plan a mirror of the `opencode-ai` npm package, ripgrep and the Docker images. The `OPENCODE_DISABLE_*` variables are already set by the install script.
 - **LoRA:** it will have to be retrained on the Spark's model. An adapter trained on the 4B does not work with Nemotron Super. If vLLM refuses to start with the LoRA and MTP together, empty `VLLM_SPEC_ARGS`.
 
 ### Comparing models: logs, metrics, evaluations
 
-Everything is kept in `WS_DIR` on the Spark, outside the containers (nothing is lost with `docker compose down`).
+Everything is kept in `WS_DIR` on the Spark, outside the containers (nothing is lost with `docker compose down`). With an annex server, everything is in the server's `WS_DIR`, and the report and the evaluation run there ([SERVEUR-ANNEXE.md](SERVEUR-ANNEXE.md), section 10).
 
 | Data | Where | Retention |
 |---|---|---|
@@ -530,6 +530,7 @@ IA locale/
 | `MCP_OUTILS_CODE` | 0 (default): only the search in the standards. 1: adds file/command tools on `workspace/` |
 | `SPARK_HOSTNAME`, `MCP_TOKEN` | Spark only: server name and team token for the standards |
 | `VLLM_API_KEY`, `VLLM_ECOUTE`, `VLLM_API_BASE` | vLLM reachable over the network (annex server, duo): key, listening interface, address seen by LiteLLM. See SPARK-DUO.md |
+| `ANNEXE_SSH`, `ANNEXE_DOSSIER`, `IP_SPARK1`, `IP_SPARK2`, `VLLM_GPU_UTIL_FIXE`, `TEI_THREADS`, `RAG_CANDIDATS` | Annex server (everything except vLLM off the Sparks). See SERVEUR-ANNEXE.md |
 | `DUO_*` | Spark duo: cable interface and card, addresses of the two Sparks. See SPARK-DUO.md |
 
 ### Files on each workstation (created by `installer-opencode.sh`)

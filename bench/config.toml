@@ -310,3 +310,156 @@ commande_agent = ["opencode", "run", "--auto"]
 modele_agent = ""
 role_vision = "code-agent"  # le profil Nemotron 3.5 Super VL lit les images ; vider avec un modèle texte seul
 questions_vision = "bench/donnees/questions_vision.jsonl"
+
+# ---------------------------------------------------------------------------------------------------------------
+# Serveur annexe (SERVEUR-ANNEXE.md) : seul vLLM sur le duo, tout le reste (LiteLLM, Qdrant, TEI sur CPU, MCP,
+# Open WebUI, Prometheus) sur un serveur x86. Mêmes paliers et mêmes seuils que le profil spark, pour comparer
+# avec la campagne de référence du 10/12 (config/references/duo-20261210.env).
+#
+# À lancer SUR LE SERVEUR, depuis le dossier du projet, avec --profil serveur (ou BENCH_PROFIL=serveur) :
+#   python3 -m bench campagne --profil serveur --protocole reference --phases 1-3,6
+# La phase 0 (câble entre les Spark) ne dépend pas du serveur : la jouer sur le Spark 1 avec le profil spark.
+# Le serveur pilote les Spark par ssh, sur le réseau de l'équipe (pas le câble) : sa clé doit être autorisée
+# sur les deux comptes des Spark (SERVEUR-ANNEXE.md, section 5), et ufw doit lui ouvrir 8000, 9835 et 9100.
+[profils.serveur]
+passerelle = "http://127.0.0.1:4000"
+metriques = ["http://192.168.8.106:8000/metrics"]
+metriques_cle_env = "VLLM_API_KEY"
+
+[profils.serveur.roles.code-agent]
+modele = "qwen-local"
+direct = "http://192.168.8.106:8000"
+cle_env = "VLLM_API_KEY"
+
+[profils.serveur.capacite]
+niveaux = [1, 2, 4, 6, 8, 12, 16]
+longueurs = [4000, 32000, 64000]
+duree_palier_s = 180
+max_tokens = 512
+
+[profils.serveur.charge]
+paliers = [10, 20, 30, 45]
+palier_cible = 30
+duree_palier_s = 900
+etapes = [15, 30]
+contexte_debut = 10000
+contexte_fin = 80000
+systeme_tokens = 6000
+reflexion_s = [5, 30]
+max_tokens = 512
+prob_rag = 0.2
+modele_embeddings = "bge-m3"
+max_parallel_par_cle = 4
+
+[profils.serveur.charge.melange]
+code-agent = 1.0
+
+# TEI sur CPU (pas de vLLM pooling sur le serveur). Ne dépend pas de vLLM : se joue dès que le serveur tourne,
+# avant la bascule, pour mesurer le reranker sur CPU :
+#   docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag --profil serveur
+[profils.serveur.rag]
+backend = "tei"
+embed = "http://tei-embed"
+rerank = "http://tei-rerank"
+qdrant = "http://qdrant:6333"
+collection = "docs_internes"
+questions = "bench/donnees/questions_rag.jsonl"
+concurrences = [1, 8, 16, 32]
+requetes_par_niveau = 200
+candidats_rerank = 50
+
+[profils.serveur.limites]
+role = "code-agent"
+requetes_gourmandes = 20
+plafond_sans_max_tokens = 8192
+concurrence_outils = 8
+essais_outils = 100
+
+# Journaux : ceux du serveur en local, ceux de vLLM par ssh sur le Spark 1. Les deux lignes « version »
+# disent si le serveur et le Spark 1 tournent sur le même commit.
+[profils.serveur.journaux.commandes]
+vllm = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark4c7c@192.168.8.106 'cd ~/data/ws/ia-locale-duo && docker compose logs --no-color --timestamps --since {debut} vllm'"
+vllm-demarrage = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark4c7c@192.168.8.106 'cd ~/data/ws/ia-locale-duo && docker compose logs --no-color vllm' | grep -E 'non-default args|Initializing a V1|prefix|Mamba|speculative|KV cache|Maximum concurrency|Application startup' | cut -c1-2000"
+spec-decoding = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark4c7c@192.168.8.106 'cd ~/data/ws/ia-locale-duo && docker compose logs --no-color --since {debut} vllm' | grep -E 'SpecDecoding|Prefix cache hit rate'"
+litellm = "docker compose logs --no-color --timestamps --since {debut} litellm"
+tei = "docker compose logs --no-color --timestamps --since {debut} tei-embed tei-rerank"
+spark2-ray-worker = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark19e5@192.168.8.194 'cd ~/data/ws/ia-locale-duo && docker compose logs --no-color --timestamps --since {debut} ray-worker'"
+conteneurs = "docker compose ps -a"
+spark1-conteneurs = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark4c7c@192.168.8.106 'cd ~/data/ws/ia-locale-duo && docker compose ps -a'"
+ray = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark4c7c@192.168.8.106 'cd ~/data/ws/ia-locale-duo && docker compose exec -T vllm ray status'"
+spark1-gpu = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark4c7c@192.168.8.106 nvidia-smi"
+spark2-gpu = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark19e5@192.168.8.194 nvidia-smi"
+memoire = "free -h; nproc; lscpu | grep -E 'Model name|^CPU\\(s\\)|Thread|Flags' | cut -c1-300"
+spark1-memoire = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark4c7c@192.168.8.106 free -h"
+reglages = "grep -E '^(COMPOSE_FILE|VLLM_API_BASE|TEI_|RAG_)' .env"
+spark1-reglages = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark4c7c@192.168.8.106 \"cd ~/data/ws/ia-locale-duo && grep -E '^(COMPOSE_FILE|VLLM_|DUO_)' .env | sed -E 's/^(VLLM_API_KEY)=.*/\\\\1=…/'; cat .env.vllm 2>/dev/null\""
+version = "git log --oneline -1; git branch --show-current"
+spark1-version = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark4c7c@192.168.8.106 'cd ~/data/ws/ia-locale-duo && git log --oneline -1 && git branch --show-current'"
+
+[profils.serveur.campagne]
+commande_rag = "docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag --profil serveur"
+endurance_heures = 8
+endurance_devs = 21
+pannes_rapides = ["litellm-redemarrage"]
+attente_vllm_s = 1800
+relance_vllm = [
+  "ssh -o BatchMode=yes admin_spark19e5@192.168.8.194 'cd ~/data/ws/ia-locale-duo && docker compose up -d --force-recreate ray-worker'",
+  "ssh -o BatchMode=yes admin_spark4c7c@192.168.8.106 'cd ~/data/ws/ia-locale-duo && docker compose up -d --force-recreate vllm'",
+]
+
+[profils.serveur.campagne.sondes]          # phase 4 : les deux Spark par ssh, le serveur en local
+spark1 = "admin_spark4c7c@192.168.8.106"
+spark2 = "admin_spark19e5@192.168.8.194"
+serveur = ""
+
+[profils.serveur.campagne.protocoles.reference]
+sonde_demarrage = true
+relances_max = 2
+[profils.serveur.campagne.protocoles.reference.args]
+capacite = ["--longueurs", "4000,32000,64000", "--niveaux", "1,4,8,16", "--niveaux-froid", "1", "--duree", "600"]
+
+[profils.serveur.demarrage]
+longueur = 32000
+duree_s = 180
+max_tokens = 512
+vitesse_min = 28.0
+
+[[profils.serveur.pannes]]
+nom = "vllm-redemarrage"
+role = "code-agent"
+consigne = "Redémarrage de vLLM sur le Spark 1, lancé depuis le serveur (≈ 8 min)."
+commande = "ssh -o BatchMode=yes admin_spark4c7c@192.168.8.106 'cd ~/data/ws/ia-locale-duo && docker compose restart vllm'"
+
+[[profils.serveur.pannes]]
+nom = "spark2-ray-worker"
+role = "code-agent"
+consigne = "Redémarrage du ray-worker du Spark 2 : vLLM perd sa moitié du modèle, plante et redémarre seul."
+commande = "ssh -o BatchMode=yes admin_spark19e5@192.168.8.194 'cd ~/data/ws/ia-locale-duo && docker compose restart ray-worker'"
+
+[[profils.serveur.pannes]]
+nom = "cable-qsfp"
+role = "code-agent"
+consigne = "Débranche le câble QSFP entre les deux Spark pendant 60 s, puis rebranche-le."
+
+[[profils.serveur.pannes]]
+nom = "spark2-redemarrage"
+role = "code-agent"
+consigne = "Redémarre le Spark 2 (sudo reboot), puis relance son ray-worker si besoin (SPARK-DUO.md, section 6)."
+
+[[profils.serveur.pannes]]
+nom = "litellm-redemarrage"
+role = "code-agent"
+consigne = "Redémarrage de Postgres et LiteLLM sur le serveur. Aucune clé ne doit être perdue."
+commande = "docker compose restart postgres litellm"
+
+[[profils.serveur.pannes]]
+nom = "serveur-reseau"
+role = "code-agent"
+consigne = "Débranche le câble réseau du serveur pendant 60 s : le duo doit continuer, les clients reprendre au retour."
+
+[profils.serveur.qualite]
+taches = "bench/donnees/taches"
+commande_agent = ["opencode", "run", "--auto"]
+modele_agent = ""
+role_vision = "code-agent"
+questions_vision = "bench/donnees/questions_vision.jsonl"
