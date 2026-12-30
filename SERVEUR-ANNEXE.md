@@ -27,6 +27,9 @@ CPU. See section 8 to measure and tune it.
 - 16 GB of RAM minimum (Open WebUI, Postgres, Qdrant, two TEI), 8 cores recommended (the CPU reranker uses them).
 - Disk: the size of Spark 1's `WS_DIR` **without** `models/` and `cache/`, plus 25 GB (Prometheus, logs, embeddings).
 - No GPU needed.
+- **If port 443 is already taken** (for example by k3s's Traefik ingress), set `HTTPS_PORT=9443` in the server's
+  `.env`: the API and the MCP are then on `https://<server>:9443` and nothing else on the machine has to change.
+  Open WebUI stays on 8443. Workstations must then be reconfigured (section 9).
 
 ## 2. Settings
 
@@ -46,6 +49,7 @@ server `<SERVER_IP>` and account `admin` (replace them).
 | Server | `VLLM_API_BASE` | `http://192.168.8.106:8000/v1` |
 | Server | `VLLM_API_KEY`, `LITELLM_MASTER_KEY`, `POSTGRES_PASSWORD`, `WEBUI_SECRET_KEY`, `MCP_TOKEN` | **identical** to Spark 1 (its `.env` is copied) |
 | Server | `SPARK_HOSTNAME` | the name workstations use (section 9) |
+| Server | `HTTPS_PORT` | port of the API and the MCP, default 443; `9443` if 443 is taken (section 1) |
 | Server | `TEI_THREADS` | cores per TEI instance, default 4; half of the server's cores is a good start |
 
 Spark 2 does not change (`docker-compose.spark-worker.yml`), except `VLLM_GPU_UTIL`, copied from Spark 1 as at
@@ -61,7 +65,7 @@ and reloading the model: allow 15 to 30 minutes.
 3. Server: project, `.env`, embeddings (section 6).
 4. Cutover: backup, stop, copy the data, start the server then the Sparks (section 7).
 5. Checks, then grow the KV cache (section 7.5).
-6. Workstations: nothing to do if the name does not change, otherwise the new address (section 9).
+6. Workstations: nothing to do if the name and port do not change, otherwise the new address (section 9).
 
 ## 4. Firewall
 
@@ -88,9 +92,10 @@ The cable rules (`allow in on enp1s0f0np0`…) do not change. Ray stays closed t
 Single Spark (no duo): vLLM is not on the host network but published by Docker (`VLLM_ECOUTE=0.0.0.0`), and
 **Docker bypasses ufw**: port 8000 is then reachable from the whole network, protected only by `VLLM_API_KEY`.
 
-Server: only 443 (API, MCP) and 8443 (Open WebUI) are published on the network; LiteLLM (4000), Prometheus (9090) and
+Server: only 443 or `HTTPS_PORT` (API, MCP) and 8443 (Open WebUI) are published on the network; LiteLLM (4000), Prometheus (9090) and
 Open WebUI over HTTP (3000) listen on `127.0.0.1` only. With ufw on the server, allow SSH before enabling it
-(Docker opens 443 and 8443 itself).
+(Docker opens its published ports itself). On a server that also runs k3s, do not enable ufw without checking k3s's
+firewall requirements first.
 
 ⚠ Between the server and Spark 1, traffic to vLLM is plain HTTP: prompts, answers and `VLLM_API_KEY` travel in
 clear on the team network. ufw limits who can talk to vLLM, not who can listen on the network. Put the server on the
@@ -139,6 +144,7 @@ sed -i 's|^COMPOSE_FILE=.*|COMPOSE_FILE=docker-compose.yml:docker-compose.serveu
 cat >> .env <<'EOF'
 VLLM_API_BASE=http://192.168.8.106:8000/v1
 TEI_THREADS=4
+HTTPS_PORT=9443     # only if 443 is already taken; check 9443 is free: sudo ss -ltnp | grep ':9443 '
 EOF
 grep -E "^(COMPOSE_FILE|WS_DIR|VLLM_API_BASE|VLLM_API_KEY|SPARK_HOSTNAME)=" .env    # VLLM_API_KEY not empty
 mkdir -p ../{models,data,workspace,docs-internes,logs/rag,logs/caddy,prometheus/cibles,prometheus/data,evals}
@@ -300,7 +306,10 @@ After a change: `docker compose up -d mcp-docs tei-embed tei-rerank`.
 
 ## 9. Workstations
 
-- **The name does not change** (recommended): if `SPARK_HOSTNAME` is a DNS name (`spark1.lan`), point it at the
+- **The port changes** (`HTTPS_PORT=9443`): every OpenCode workstation must rerun
+  `installer-opencode.sh --serveur https://<server>:9443 … --mcp https://<server>:9443/mcp` (GUIDE, section 8), even
+  if the name stays the same. Open WebUI's address (8443) does not change.
+- **The name does not change** and the port stays 443: if `SPARK_HOSTNAME` is a DNS name (`spark1.lan`), point it at the
   server's IP. Caddy presents a certificate signed by the same authority (the `caddy` folder was copied): nothing to
   do on the workstations.
 - **The name changes** (or it was Spark 1's IP): put the new name in the server's `SPARK_HOSTNAME`,

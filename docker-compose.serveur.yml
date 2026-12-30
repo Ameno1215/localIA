@@ -43,7 +43,7 @@ services:
       # Passages relus par le reranker par recherche (20 par défaut) : le levier de vitesse du RAG sur CPU
       RAG_CANDIDATS: ${RAG_CANDIDATS:-20}
       # Liens « Sources » des réponses, vus par le navigateur des utilisateurs (via Caddy)
-      DOCS_PUBLIC_URL: https://${SPARK_HOSTNAME}
+      DOCS_PUBLIC_URL: https://${SPARK_HOSTNAME}:${HTTPS_PORT:-443}
       # Transcription des images à l'indexation : le modèle, sur le Spark 1
       VISION_URL: ${VLLM_API_BASE:?VLLM_API_BASE manquant dans .env (adresse de vLLM sur le Spark 1, SERVEUR-ANNEXE.md)}
       # Journal du RAG (ids, scores, durées) pour comparer les modèles. Questions : hash (défaut), texte ou non
@@ -120,7 +120,8 @@ services:
       - ${WS_DIR:-./ws}/caddy:/data
       # Journaux d'accès JSON (sans en-têtes d'authentification ni corps), roulés par Caddy (50 Mo x 10, 90 jours)
       - ${WS_DIR:-./ws}/logs/caddy:/var/log/caddy
-    ports: ["443:443", "8443:8443"]
+    # HTTPS_PORT : autre port pour l'API et le MCP si 443 est déjà pris sur le serveur (k3s/Traefik…)
+    ports: ["${HTTPS_PORT:-443}:443", "8443:8443"]
     depends_on: [litellm, mcp-docs, open-webui]
     logging: *logs
     restart: unless-stopped
