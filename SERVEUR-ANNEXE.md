@@ -5,8 +5,8 @@
 > time (section 11).
 
 Goal: take everything that is not the model off the Sparks, so their memory goes to the KV cache (longer context,
-more parallel requests, or a bigger model). `VLLM_GPU_UTIL` goes from **0.68 to about 0.85** on both Sparks:
-roughly **+20 GiB per Spark**, so +40 GiB of KV cache for the duo.
+more parallel requests, or a bigger model). the KV cache can then grow on both Sparks
+(estimate: up to about **+20 GiB per Spark**; how to do it in section 7.5).
 
 ```
 Workstations ──HTTPS──> Annex server (x86, no GPU): Caddy, LiteLLM, Postgres, Open WebUI, Qdrant, MCP docs,
@@ -39,7 +39,7 @@ server `<SERVER_IP>` and account `admin` (replace them).
 | Spark 1 | `ANNEXE_SSH` | `admin@<SERVER_IP>`: copy of the history and Prometheus targets, evaluation launch |
 | Spark 1 | `ANNEXE_DOSSIER` | project folder on the server, e.g. `/home/admin/data/ws/ia-locale-annexe` |
 | Spark 1 | `IP_SPARK1`, `IP_SPARK2` | `192.168.8.106`, `192.168.8.194` |
-| Spark 1 | `VLLM_GPU_UTIL_FIXE` | `0.80` for the first start, then `0.85` (section 7); replaces each profile's value |
+| Spark 1 | `VLLM_GPU_UTIL_FIXE` | `0.68` for the duo profile (its KV cache is set by `--kv-cache-memory`, section 7.5); replaces each profile's value |
 | Spark 1 and 2 | `VLLM_GPU_UTIL` | written by `modeles.py`, do not edit by hand |
 | Server | `COMPOSE_FILE` | `docker-compose.yml:docker-compose.serveur.yml` |
 | Server | `WS_DIR` | its data folder (absolute) |
@@ -60,7 +60,7 @@ and reloading the model: allow 15 to 30 minutes.
 2. SSH from Spark 1 to the server (section 5).
 3. Server: project, `.env`, embeddings (section 6).
 4. Cutover: backup, stop, copy the data, start the server then the Sparks (section 7).
-5. Checks, then raise `VLLM_GPU_UTIL_FIXE` (section 7.5).
+5. Checks, then grow the KV cache (section 7.5).
 6. Workstations: nothing to do if the name does not change, otherwise the new address (section 9).
 
 ## 4. Firewall
@@ -221,10 +221,10 @@ nano .env
 #   ANNEXE_DOSSIER=/home/admin/data/ws/ia-locale-annexe
 #   IP_SPARK1=192.168.8.106
 #   IP_SPARK2=192.168.8.194
-#   VLLM_GPU_UTIL_FIXE=0.80
+#   VLLM_GPU_UTIL_FIXE=0.68        # duo profile: the cache is raised in 7.5, not here
 docker compose config --services     # vllm gpu-exporter node-exporter, nothing else
 ./scripts/modeles.py utiliser "$(sed -n 's/^VLLM_PROFIL=//p' .env)" --sans-redemarrer --sans-telecharger
-grep -E "^VLLM_GPU_UTIL=" .env       # 0.80
+grep -E "^VLLM_GPU_UTIL=" .env       # 0.68
 scp .env .env.vllm admin_spark19e5@192.168.100.11:/home/admin_spark19e5/data/ws/ia-locale-duo/
 ```
 
@@ -251,10 +251,15 @@ curl -s http://127.0.0.1:9090/api/v1/targets | python3 -c "import json,sys; [pri
 
 Then one question in Open WebUI and a search in the standards from OpenCode.
 
-Then raise `VLLM_GPU_UTIL_FIXE` in steps (0.80, then 0.85), and at each step: `utiliser … --sans-redemarrer`,
-copy the `.env` to Spark 2, restart (7.4). Before raising, look at the free memory of both Sparks with the model
-stopped: `free -g` (`available` column). The ceiling is **"free GiB ÷ 121.7" on the least free Spark**, minus a margin
-of 3 to 4 GiB. With ~110 GiB free (what Spark 2 showed), 0.85 leaves ~6 GiB of margin and 0.88 ~3 GiB.
+Then give the freed memory to the KV cache. **For the duo profile `qwen3.8-flash-next-nvfp4-duo`, raising
+`VLLM_GPU_UTIL_FIXE` does nothing**: the profile fixes the cache with `--kv-cache-memory 12884901888` (12 GiB per
+Spark). Raise that value in `VLLM_EXTRA_ARGS` of `config/modeles-spark/qwen3.8-flash-next-nvfp4-duo.env`, in steps
+(24 GiB = `25769803776`, then 32 GiB = `34359738368`), and at each step: `utiliser … --sans-redemarrer`,
+copy the `.env` and `.env.vllm` to Spark 2, restart (7.4). Before each step, look at the free memory of both Sparks:
+`free -g` (`available` column), and keep a margin of at least 3 to 4 GiB on the least free one.
+
+For a profile **without** `--kv-cache-memory`, raise `VLLM_GPU_UTIL_FIXE` in steps instead (0.80, then 0.85). The
+ceiling is **"free GiB ÷ 121.7" on the least free Spark** (model stopped), minus a margin of 3 to 4 GiB.
 Disabling Ubuntu's graphical desktop on both Sparks gives back 1 to 3 GiB more:
 `sudo systemctl set-default multi-user.target` then reboot.
 
