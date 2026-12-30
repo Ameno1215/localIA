@@ -1,0 +1,51 @@
+{
+  "id_execution": "2026-11-13_1806_qwen3.8-flash-next-nvfp4-duo",
+  "date": "2026-11-13_1806",
+  "preset": "complet",
+  "profil": "qwen3.8-flash-next-nvfp4-duo",
+  "config": "6c2d01a6",
+  "jeux": "416c0028",
+  "commit": "a35ea56",
+  "hote": "spark-4c7c",
+  "note": "premier complet, duo",
+  "installation": {
+    "profil": "qwen3.8-flash-next-nvfp4-duo",
+    "mode": "duo",
+    "modele_servi": "/models/Qwen3.8-Flash-Next-NVFP4",
+    "vllm_image": "eugr/spark-vllm:nightly-20261015",
+    "contexte": 262144,
+    "gpu_util": "0.68",
+    "max_seqs": "8",
+    "spec_args": "",
+    "extra_args": "--trust-remote-code --quantization modelopt --enable-expert-parallel --enable-chunked-prefill --max-num-batched-tokens 8192 --mamba-ssm-cache-dtype bfloat16 --enable-prefix-caching --reasoning-parser qwen3",
+    "lora": "",
+    "env_vllm": "",
+    "raisonnement": true,
+    "max_tokens": 16384,
+    "voie": "vllm",
+    "rag": {
+      "RAG_BACKEND": "vllm",
+      "EMBED_URL": "http://tei-embed",
+      "RERANK_URL": "http://tei-rerank",
+      "COLLECTION": "docs_internes"
+    }
+  },
+  "familles": {
+    "connaissances": {
+      "statut": "vide",
+      "duree_s": 5
+    },
+    "consignes": {
+      "statut": "ok",
+      "duree_s": 9726
+    },
+    "code": {
+      "statut": "interrompu",
+      "duree_s": 570481
+    }
+  },
+  "scores": {
+    "ifeval:prompt_level_strict_acc": 89.6,
+    "ifeval:inst_level_strict_acc": 90.8
+  }
+}

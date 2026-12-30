@@ -1,0 +1,48 @@
+{
+  "id_execution": "2026-12-13_1054_qwen3.8-flash-next-nvfp4-duo",
+  "date": "2026-12-13_1054",
+  "preset": "complet",
+  "profil": "qwen3.8-flash-next-nvfp4-duo",
+  "config": "3c6b86e2",
+  "jeux": "416c0028",
+  "commit": "354817f",
+  "hote": "spark-4c7c",
+  "note": "13/12 : Aider polyglot complet, banc corrigé (fe7ee5a), profil de référence du 10/12",
+  "installation": {
+    "profil": "qwen3.8-flash-next-nvfp4-duo",
+    "mode": "duo",
+    "modele_servi": "/models/Qwen3.8-Flash-Next-NVFP4",
+    "vllm_image": "eugr/spark-vllm:nightly-20261015",
+    "contexte": 262144,
+    "gpu_util": "0.68",
+    "max_seqs": "16",
+    "spec_args": "",
+    "extra_args": "--trust-remote-code --quantization modelopt --enable-expert-parallel --enable-chunked-prefill --max-num-batched-tokens 8192 --mamba-ssm-cache-dtype bfloat16 --enable-prefix-caching --reasoning-parser qwen3 --kv-cache-memory 12884901888",
+    "lora": "",
+    "env_vllm": "",
+    "raisonnement": true,
+    "max_tokens": 131072,
+    "voie": "vllm",
+    "rag": {
+      "RAG_BACKEND": "vllm",
+      "EMBED_URL": "http://tei-embed",
+      "RERANK_URL": "http://tei-rerank",
+      "COLLECTION": "docs_internes"
+    }
+  },
+  "familles": {
+    "agent": {
+      "statut": "ok",
+      "duree_s": 43233
+    }
+  },
+  "scores": {
+    "aider_tous:test_cases": 51.0,
+    "aider_tous:pass_rate_1": 54.9,
+    "aider_tous:pass_rate_2": 94.1,
+    "aider_tous:percent_cases_well_formed": 100.0,
+    "aider_tous:error_outputs": 7.0,
+    "aider_tous:exhausted_context_windows": 0.0,
+    "aider_tous:seconds_per_case": 4755.0
+  }
+}

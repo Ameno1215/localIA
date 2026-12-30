@@ -1,106 +1,108 @@
-# Suite de tests de charge et de limites
+# Load and limit test suite
 
-Cette suite automatise le plan de test du doc « Benchmark LLM — Cluster 4× DGX Spark », phases 0 à 7, jusqu'au tableau go / no-go. Elle tourne sur le PC de test (profil `pc-test`) comme sur le duo de DGX Spark décrit dans [SPARK-DUO.md](../SPARK-DUO.md) (profil `spark`).
+This suite automates the test plan of the "LLM Benchmark — 4× DGX Spark cluster" document, phases 0 to 7, up to the go / no-go table. It runs on the test PC (`pc-test` profile) as well as on the DGX Spark duo described in [SPARK-DUO.md](../SPARK-DUO.md) (`spark` profile).
 
-Elle n'utilise que la bibliothèque standard de Python 3.11 ou plus récent : rien à installer, elle tourne hors ligne. Les commandes se lancent **depuis la racine du dépôt**.
+It only uses the Python 3.11+ standard library: nothing to install, it runs offline. Commands are run **from the repository root**.
+
+> Command names (`calibrer`, `campagne`, `capacite`, `charge`, `rag`, `pannes`, `limites`, `qualite`, `demarrage`, `rapport`, `journaux`, `thermique`), their options and the `config.toml` keys are in French in the code and are quoted as they are, with a translation on first use.
 
 ```bash
 python3 -m bench --help
 ```
 
-## Avant de commencer
+## Before you start
 
-1. **Choisis le profil** dans [config.toml](config.toml). `pc-test` est le profil par défaut, sauf sur les machines listées dans `[profils_par_hote]` : le Spark 1 (`spark-4c7c`) prend d'office le profil `spark`. `--profil` ou `BENCH_PROFIL` passent toujours avant. Le rapport go / no-go ne lit que les résultats du profil demandé. Pour le duo, exporte `BENCH_PROFIL=spark` (ou passe `--profil spark`) si tu lances ailleurs que sur le Spark 1 et lance les phases 1 à 6 **sur le Spark 1, depuis le dossier duo** (`/home/admin_spark4c7c/data/ws/ia-locale-duo`) :
-   - LiteLLM n'y écoute que sur `127.0.0.1:4000` ;
-   - vLLM n'est ouvert qu'au câble et à Docker, et exige `VLLM_API_KEY`, que la suite lit dans `.env` (`cle_env` du rôle) ;
-   - le duo sert un seul modèle, `qwen-local` : seul le rôle `code-agent` existe, et le rapport n'a pas de ligne « Genou de fast ».
+1. **Choose the profile** in [config.toml](config.toml). `pc-test` is the default profile, except on the machines listed in `[profils_par_hote]`: Spark 1 (`spark-4c7c`) automatically takes the `spark` profile. `--profil` or `BENCH_PROFIL` always take precedence. The go / no-go report only reads the results of the requested profile. For the duo, export `BENCH_PROFIL=spark` (or pass `--profil spark`) if you run elsewhere than on Spark 1, and run phases 1 to 6 **on Spark 1, from the duo folder** (`/home/admin_spark4c7c/data/ws/ia-locale-duo`):
+   - LiteLLM only listens there on `127.0.0.1:4000`;
+   - vLLM is only open to the cable and to Docker, and requires `VLLM_API_KEY`, which the suite reads from `.env` (the role's `cle_env`);
+   - the duo serves a single model, `qwen-local`: only the `code-agent` role exists, and the report has no "Genou de fast" (fast knee) line.
    
-   Avec `VLLM_MAX_SEQS=8` (profils de modèles actuels), vLLM ne traite que 8 requêtes à la fois : le genou de la phase 1 plafonne à 8, sous l'objectif de 15. Monte `VLLM_MAX_SEQS` dans le profil de modèle pour savoir ce que le duo tient vraiment.
-2. **La clé** est lue dans `BENCH_CLE`, sinon dans `LITELLM_MASTER_KEY` (environnement, puis `.env`).
-3. **Mets en place Prometheus et Grafana** avant la phase 1, comme le demande le plan. La suite lit elle-même `/metrics` sur chaque vLLM listé dans `metriques`, ce qui donne l'usage du cache KV, les préemptions et le taux de cache de préfixe.
-4. **Calibre le générateur de prompts**, une fois par modèle, pour que les longueurs visées (4K, 32K, 64K tokens) soient justes :
+   With `VLLM_MAX_SEQS=8` (current model profiles), vLLM only processes 8 requests at a time: the phase 1 knee caps at 8, below the target of 15. Raise `VLLM_MAX_SEQS` in the model profile to find out what the duo really holds.
+2. **The key** is read from `BENCH_CLE`, otherwise from `LITELLM_MASTER_KEY` (environment, then `.env`).
+3. **Set up Prometheus and Grafana** before phase 1, as the plan requires. The suite itself reads `/metrics` on each vLLM listed in `metriques`, which gives KV cache usage, preemptions and the prefix cache hit rate.
+4. **Calibrate the prompt generator**, once per model, so that the target lengths (4K, 32K, 64K tokens) are accurate:
    ```bash
    python3 -m bench calibrer
    ```
 
-## Tout lancer d'un coup
+## Run everything at once
 
-Sur le Spark 1, dans `tmux` (la campagne dure environ 15 h, endurance de 8 h comprise) :
+On Spark 1, in `tmux` (the campaign lasts about 15 h, including the 8 h endurance):
 
 ```bash
 python3 -m bench campagne
 ```
 
-La commande enchaîne les phases 0 à 6, puis affiche le tableau go / no-go. Chaque phase tourne dans son propre processus, avec ses journaux. Une phase en échec n'arrête pas les suivantes ; le bilan final dit lesquelles ont réussi, échoué ou été sautées, et il est enregistré dans `resultats/campagne-*.json`.
+The command chains phases 0 to 6, then displays the go / no-go table. Each phase runs in its own process, with its logs. A failed phase does not stop the following ones; the final summary says which succeeded, failed or were skipped, and it is saved in `resultats/campagne-*.json`.
 
-**Commence par un essai à blanc** de toute la chaîne, avec des paliers et des durées réduits (environ 1 h) :
+**Start with a dry run** of the whole chain, with reduced steps and durations (about 1 h):
 
 ```bash
 python3 -m bench campagne --rapide
 ```
 
-Les options utiles :
-- `--phases 1-3,6` : ne jouer qu'une partie des phases ;
-- `--endurance-heures 0` : sauter la phase 4 ;
-- `--pannes-manuelles` : jouer aussi les pannes sans `commande` (câble débranché, Spark 2 redémarré), ce qui demande d'être devant le terminal ;
-- `--arreter-sur-echec` : s'arrêter à la première phase en échec ;
-- `--duo-allume` : phase 0 sans arrêter vLLM (pas de redémarrage de 11 min, mais des mesures moins propres).
+Useful options:
+- `--phases 1-3,6`: only play some of the phases;
+- `--endurance-heures 0`: skip phase 4;
+- `--pannes-manuelles`: also play the failures without a `commande` (cable unplugged, Spark 2 restarted), which requires being at the terminal;
+- `--arreter-sur-echec`: stop at the first failed phase;
+- `--duo-allume`: phase 0 without stopping vLLM (no 11-minute restart, but less clean measurements).
 
-Par défaut, la campagne tourne sans surveillance : la phase 5 ne joue que les pannes qui ont une `commande`. La phase 1 calibre d'abord si ce n'est pas déjà fait. Les réglages sont dans `[profils.<nom>.campagne]` de [config.toml](config.toml) :
-- variables du réseau pour la phase 0 ;
-- commande Docker de la phase 3 ;
-- durée de l'endurance, nombre de développeurs virtuels et sondes thermiques de chaque nœud pour la phase 4 ;
-- pannes de l'essai rapide.
+By default, the campaign runs unattended: phase 5 only plays the failures that have a `commande`. Phase 1 first calibrates if not already done. The settings are in `[profils.<name>.campagne]` of [config.toml](config.toml):
+- network variables for phase 0;
+- Docker command of phase 3;
+- endurance duration, number of virtual developers and thermal probes of each node for phase 4;
+- failures of the quick run.
 
-### Protocole de référence : comparer deux architectures
+### Reference protocol: comparing two architectures
 
-Pour comparer le duo actuel et le setup avec serveur annexe, chaque campagne doit partir du même état et produire des chiffres stables. La campagne normale ne le garantit pas, pour deux raisons constatées le 10/12/2026 sur le duo :
+To compare the current duo and the setup with an annex server, each campaign must start from the same state and produce stable figures. The normal campaign does not guarantee this, for two reasons observed on 10/12/2026 on the duo:
 
-1. **Le démarrage de vLLM a deux modes.** Avec exactement la même config, un client seul génère à environ 30 tok/s après certains démarrages, à environ 24 tok/s après d'autres (sur 6 démarrages : 2 rapides, 4 lents). La cause n'est pas trouvée : ni la mémoire au démarrage, ni les fréquences GPU (2,4 GHz, aucun bridage), ni NCCL (deux moitiés du câble, mêmes canaux), ni les cœurs CPU (épinglage sur les X925 essayé, sans effet). Le mode se fixe au démarrage et ne change pas ensuite.
-2. **Les paliers de 3 minutes sont trop courts en charge.** À 8 ou 16 clients avec des prompts de 32K ou 64K, il ne se termine que 4 à 24 requêtes par palier. Le p95 dépend alors d'une ou deux requêtes et de leur ordre d'arrivée : la même config mesurée deux fois a donné 40 ou 61 tok/s de débit total à 32K × 8 clients, soit ±30 % ou plus.
+1. **vLLM's startup has two modes.** With exactly the same config, a single client generates at about 30 tok/s after some startups, at about 24 tok/s after others (out of 6 startups: 2 fast, 4 slow). The cause has not been found: neither memory at startup, nor GPU frequencies (2.4 GHz, no throttling), nor NCCL (two halves of the cable, same channels), nor CPU cores (pinning to the X925 tried, no effect). The mode is fixed at startup and does not change afterwards.
+2. **3-minute steps are too short under load.** At 8 or 16 clients with 32K or 64K prompts, only 4 to 24 requests complete per step. The p95 then depends on one or two requests and their arrival order: the same config measured twice gave 40 or 61 tok/s of total throughput at 32K × 8 clients, i.e. ±30% or more.
 
-Le protocole `reference` corrige les deux :
+The `reference` protocol fixes both:
 
 ```bash
 python3 -m bench campagne --protocole reference --phases 0-3,6
 ```
 
-- **Sonde de démarrage** avant la phase 1 (`python3 -m bench demarrage`, aussi utilisable seule) : 3 min avec 1 client, prompt de 32K en mode `prefixe`, la 1re requête étant écartée. La vitesse retenue est le p95 (la requête la plus lente) : en mode rapide, toutes les requêtes tournent à ~30 tok/s ; en mode lent, une partie seulement ralentit, si bien que la médiane peut rester à 27-30 tok/s alors que le p95 tombe à 22-26. Sous 28 tok/s au p95, vLLM est relancé (ray-worker du Spark 2 puis vLLM du Spark 1, `--force-recreate`, ~10 min) et la sonde refaite, 2 fois au plus. S'il est encore lent, la campagne continue, mais le bilan affiche ⚠ et `campagne-*.json` le note (`sonde_demarrage`) : ces résultats ne sont pas comparables à ceux d'un démarrage rapide. 32K plutôt que 4K, parce qu'à 4K les deux modes se séparent moins nettement.
-- **Phase 1 resserrée, paliers longs** : 10 min par palier au lieu de 3 ; en mode `prefixe`, 1, 4, 8 et 16 clients (au lieu de 1, 2, 4, 6, 8, 12, 16) à 4K, 32K et 64K ; en mode `froid`, 1 client seulement aux trois longueurs, pour garder le TTFT de lecture d'un gros prompt neuf. Environ 3 fois plus de requêtes par palier ; en contrepartie, le genou est situé moins finement (« entre 4 et 8 » plutôt que « à 6 »).
-- **Le reste ne change pas** : phase 2 (paliers de 15 min déjà), phases 0, 3 et 6, réglages de vLLM.
+- **Startup probe** before phase 1 (`python3 -m bench demarrage`, also usable on its own): 3 min with 1 client, 32K prompt in `prefixe` mode, the 1st request being discarded. The speed kept is the p95 (the slowest request): in fast mode, all requests run at ~30 tok/s; in slow mode, only some slow down, so that the median can stay at 27-30 tok/s while the p95 drops to 22-26. Below 28 tok/s at p95, vLLM is restarted (Spark 2's ray-worker then Spark 1's vLLM, `--force-recreate`, ~10 min) and the probe redone, at most 2 times. If it is still slow, the campaign continues, but the summary shows ⚠ and `campagne-*.json` notes it (`sonde_demarrage`): these results are not comparable with those of a fast startup. 32K rather than 4K, because at 4K the two modes separate less clearly.
+- **Tightened phase 1, long steps**: 10 min per step instead of 3; in `prefixe` mode, 1, 4, 8 and 16 clients (instead of 1, 2, 4, 6, 8, 12, 16) at 4K, 32K and 64K; in `froid` mode, only 1 client at the three lengths, to keep the TTFT of reading a large new prompt. About 3 times more requests per step; in exchange, the knee is located less finely ("between 4 and 8" rather than "at 6").
+- **The rest does not change**: phase 2 (already 15-min steps), phases 0, 3 and 6, vLLM settings.
 
-Durée sur le duo : phase 0 ≈ 25 min (relance de vLLM comprise), sonde 3 à 30 min selon les relances, phase 1 ≈ 2 h 30, phase 2 ≈ 1 h, phase 3 ≈ 5 min, phase 6 ≈ 15 min, soit **environ 4 h 30 à 5 h**. Pour mesurer l'écart entre deux campagnes, la jouer deux fois (deux nuits, ou une nuit et une journée).
+Duration on the duo: phase 0 ≈ 25 min (vLLM restart included), probe 3 to 30 min depending on restarts, phase 1 ≈ 2 h 30, phase 2 ≈ 1 h, phase 3 ≈ 5 min, phase 6 ≈ 15 min, i.e. **about 4 h 30 to 5 h**. To measure the gap between two campaigns, play it twice (two nights, or a night and a day).
 
-Le protocole est décrit dans `[profils.spark.campagne.protocoles.reference]` (options ajoutées à chaque phase), la sonde dans `[profils.spark.demarrage]` et la relance de vLLM dans `relance_vllm`. Un autre protocole s'ajoute de la même façon. La phase 1 accepte aussi `--niveaux-froid` seule, par exemple `python3 -m bench capacite --niveaux 1,4,8,16 --niveaux-froid 1 --duree 600`.
+The protocol is described in `[profils.spark.campagne.protocoles.reference]` (options added to each phase), the probe in `[profils.spark.demarrage]` and vLLM's restart in `relance_vllm`. Another protocol is added the same way. Phase 1 also accepts `--niveaux-froid` on its own, for example `python3 -m bench capacite --niveaux 1,4,8,16 --niveaux-froid 1 --duree 600`.
 
-## Les phases
+## The phases
 
-| Phase | Commande | Durée (Spark) | Ce qui est mesuré |
+| Phase | Command | Duration (Spark) | What is measured |
 |---|---|---|---|
-| 0 Réseau | `./bench/reseau.sh` (voir plus bas) | ½ j | `ib_write_bw` par paire, NCCL `all_reduce_perf` sur 3 essais, pertes RoCE, relevé des nœuds |
-| 1 Capacité | `python3 -m bench capacite` | 1 j / modèle | Genou de chaque modèle en direct sur vLLM, modes `froid` et `prefixe`, à 4K / 32K / 64K |
-| 2 Charge mixte | `python3 -m bench charge --creer-cles` | 1–2 j | 10 → 20 → 30 → 45 développeurs virtuels à travers LiteLLM, contexte de 10K à 80K, temps de réflexion |
-| 3 RAG | `python3 -m bench rag` (voir plus bas) | ½ j | Latence p95 des embeddings, du rerank sur 50 candidats et de Qdrant ; rappel@5 avec et sans reranker |
-| 4 Endurance | `python3 -m bench charge --endurance 8 --devs 21` + sondes | 1 nuit | Dérive de latence par rapport à la 1re heure ; fréquence, ACPI, mémoire, extinctions |
-| 5 Pannes | `python3 -m bench pannes` | ½ j | Durée d'impact vue par les clients, erreurs, modèle de repli |
-| 6 Limites | `python3 -m bench limites` | ½ j | Prompt trop long, clé gourmande (429), `max_tokens` absent, appels d'outils mal formés |
-| 7 Qualité | `python3 -m bench qualite [--vision]` | 2–3 j | Tickets internes résolus par OpenCode, contrôles C, questions vision |
-| 0 à 6 | `python3 -m bench campagne` | ≈ 15 h | Toutes les phases à la suite, puis le rapport (voir plus haut) |
-| — | `python3 -m bench demarrage` | 3 min | Sonde de démarrage : vLLM est-il en mode rapide ou lent ? (voir plus haut) |
-| — | `python3 -m bench rapport` | — | Tableau go / no-go à partir du dernier résultat de chaque phase |
-| — | `python3 -m bench journaux` | — | Copie des journaux de la dernière heure (voir plus bas) |
+| 0 Network | `./bench/reseau.sh` (see below) | ½ d | `ib_write_bw` per pair, NCCL `all_reduce_perf` over 3 trials, RoCE losses, node survey |
+| 1 Capacity | `python3 -m bench capacite` | 1 d / model | Knee of each model directly on vLLM, `froid` (cold) and `prefixe` (prefix) modes, at 4K / 32K / 64K |
+| 2 Mixed load | `python3 -m bench charge --creer-cles` | 1–2 d | 10 → 20 → 30 → 45 virtual developers through LiteLLM, context from 10K to 80K, think time |
+| 3 RAG | `python3 -m bench rag` (see below) | ½ d | p95 latency of embeddings, of rerank over 50 candidates and of Qdrant; recall@5 with and without reranker |
+| 4 Endurance | `python3 -m bench charge --endurance 8 --devs 21` + probes | 1 night | Latency drift relative to the 1st hour; frequency, ACPI, memory, shutdowns |
+| 5 Failures | `python3 -m bench pannes` | ½ d | Impact duration as seen by clients, errors, fallback model |
+| 6 Limits | `python3 -m bench limites` | ½ d | Prompt too long, greedy key (429), missing `max_tokens`, malformed tool calls |
+| 7 Quality | `python3 -m bench qualite [--vision]` | 2–3 d | Internal tickets solved by OpenCode, C checks, vision questions |
+| 0 to 6 | `python3 -m bench campagne` | ≈ 15 h | All phases in a row, then the report (see above) |
+| — | `python3 -m bench demarrage` | 3 min | Startup probe: is vLLM in fast or slow mode? (see above) |
+| — | `python3 -m bench rapport` | — | Go / no-go table from the latest result of each phase |
+| — | `python3 -m bench journaux` | — | Copy of the last hour's logs (see below) |
 
-Les résultats (JSON) et les rapports (Markdown) vont dans `bench/resultats/`, qui n'est pas versionné. Chaque commande accepte `--help`. Les durées et les paliers viennent de la config et se surchargent en ligne de commande, par exemple `--niveaux 1,4,16 --duree 60`.
+Results (JSON) and reports (Markdown) go to `bench/resultats/`, which is not versioned. Each command accepts `--help`. Durations and steps come from the config and can be overridden on the command line, for example `--niveaux 1,4,16 --duree 60`.
 
-### Phase 0 : le câble du duo
+### Phase 0: the duo's cable
 
-Depuis le Spark 1, avec le compte et l'IP du câble de chaque Spark :
+From Spark 1, with each Spark's account and cable IP:
 
 ```bash
 NOEUDS="admin_spark4c7c@192.168.100.10 admin_spark19e5@192.168.100.11" IB_DEV=rocep1s0f0 IFACE=enp1s0f0np0 NCCL_HCA=rocep1s0f0,roceP2p1s0f0 ./bench/reseau.sh
 ```
 
-Le script pilote les deux Spark en ssh, **y compris le Spark 1 lui-même**, et ne demande jamais de mot de passe. Au départ, il vérifie l'accès par clé à chaque nœud ; s'il manque, il s'arrête et affiche les commandes à lancer une fois. Sur le duo, depuis le Spark 1 :
+The script drives both Sparks over ssh, **including Spark 1 itself**, and never asks for a password. At the start, it checks key-based access to each node; if it is missing, it stops and prints the commands to run once. On the duo, from Spark 1:
 
 ```bash
 ssh-copy-id admin_spark4c7c@192.168.100.10
@@ -110,29 +112,29 @@ ssh-copy-id admin_spark4c7c@192.168.100.10
 ssh-copy-id admin_spark19e5@192.168.100.11
 ```
 
-(précédées de `ssh-keygen -t ed25519` s'il n'y a pas encore de clé). La même clé sert aux journaux, aux sondes thermiques et à la panne `spark2-ray-worker`.
+(preceded by `ssh-keygen -t ed25519` if there is no key yet). The same key is used for the logs, the thermal probes and the `spark2-ray-worker` failure.
 
-Ce que la phase vérifie, chaque point donnant ✅ ou ❌ :
-- **`nccl_stable`** : écart de moins de 5 % entre les 3 essais NCCL ;
-- **`nccl_debit`** : chaque essai NCCL dépasse `NCCL_MIN_GO_S`, mesuré sur les **gros messages** (la plus grande taille du balayage). La ligne `Avg bus bandwidth` de `all_reduce_perf` n'est pas utilisée : elle fait la moyenne de toutes les tailles, petites comprises, et sous-estime le lien d'un facteur 10. La latence des messages de 8 octets est relevée aussi : c'est ce que paie vLLM à chaque couche, pour chaque token. En dessous, NCCL est sans doute retombé en TCP (`NET/Socket`), stable mais lent ;
-- **`ib_debit`** : `ib_write_bw` dépasse `IB_MIN_GBITS`. On attend 90 à 100 Gb/s pour une moitié du port (SPARK-DUO.md, section 3.4) ;
-- **`zero_perte`** : aucun compteur `drop` ou `discard` n'augmente. Les trames `pause` (contrôle de flux RoCE, normal en charge) sont relevées à part, sans faire échouer la phase.
+What the phase checks, each point giving ✅ or ❌:
+- **`nccl_stable`**: spread of less than 5% between the 3 NCCL trials;
+- **`nccl_debit`**: each NCCL trial exceeds `NCCL_MIN_GO_S`, measured on **large messages** (the largest size of the sweep). The `Avg bus bandwidth` line of `all_reduce_perf` is not used: it averages all sizes, small ones included, and underestimates the link by a factor of 10. The latency of 8-byte messages is also recorded: this is what vLLM pays at each layer, for each token. Below the threshold, NCCL has probably fallen back to TCP (`NET/Socket`), stable but slow;
+- **`ib_debit`**: `ib_write_bw` exceeds `IB_MIN_GBITS`. 90 to 100 Gb/s is expected for one half of the port (SPARK-DUO.md, section 3.4);
+- **`zero_perte`** (zero loss): no `drop` or `discard` counter increases. `pause` frames (RoCE flow control, normal under load) are recorded separately, without failing the phase.
 
-Les seuils valent 0 (pas de seuil) quand on lance le script à la main sans les fixer. En campagne, ils viennent du profil : 80 Gb/s et 10 Go/s sur le duo. Le plancher NCCL est une estimation, à ajuster après la première mesure.
+The thresholds are 0 (no threshold) when the script is run by hand without setting them. In a campaign, they come from the profile: 80 Gb/s and 10 GB/s on the duo. The NCCL floor is an estimate, to be adjusted after the first measurement.
 
-La mesure doit se faire **pile arrêtée** : vLLM occupe 68 % de la mémoire GPU et utilise le même câble. La campagne arrête vLLM et le `ray-worker` du Spark 2, mesure, les relance (Spark 2 d'abord), puis attend que vLLM réponde avant la phase 1, soit environ 11 minutes. Elle relance même si la phase 0 échoue ou si tu fais Ctrl+C. `--duo-allume` mesure sans rien arrêter.
+The measurement must be done **with the stack stopped**: vLLM takes 68% of the GPU memory and uses the same cable. The campaign stops vLLM and Spark 2's `ray-worker`, measures, restarts them (Spark 2 first), then waits for vLLM to answer before phase 1, about 11 minutes. It restarts even if phase 0 fails or if you press Ctrl+C. `--duo-allume` measures without stopping anything.
 
-Chaque essai NCCL ou `ib_write_bw` est limité à `DELAI_ESSAI_S` (300 s par défaut) : au-delà, il est tué, noté en échec, et la phase continue. En fin de phase, même après Ctrl+C, les tests restés en vie sur les nœuds sont arrêtés. `mpirun` ne sert qu'à lancer les processus : il est cantonné à l'interface du câble, ce qui évite qu'Open MPI tente de passer par les réseaux Docker ou celui de l'équipe (bloqué par le pare-feu), cause classique de blocage. Le journal de chaque essai (`NCCL_DEBUG=INFO`) dit si NCCL passe en RDMA (`NET/IB`) ou en TCP (`NET/Socket`), ce que vérifie le contrôle **`nccl_rdma`**.
+Each NCCL or `ib_write_bw` trial is limited to `DELAI_ESSAI_S` (300 s by default): beyond that, it is killed, marked as failed, and the phase continues. At the end of the phase, even after Ctrl+C, the tests still alive on the nodes are stopped. `mpirun` is only used to launch the processes: it is confined to the cable interface, which prevents Open MPI from trying to go through the Docker networks or the team network (blocked by the firewall), a classic cause of hangs. Each trial's log (`NCCL_DEBUG=INFO`) says whether NCCL goes over RDMA (`NET/IB`) or TCP (`NET/Socket`), which the **`nccl_rdma`** check verifies.
 
-Avant de toucher à la pile, la campagne vérifie l'accès ssh et les outils de chaque Spark (`bench/reseau.sh --verifier`). S'il en manque, elle s'arrête en disant lesquels et laisse vLLM allumé. En cas d'échec d'un essai NCCL, la sortie de `mpirun` est affichée et gardée dans `bench/resultats/reseau-nccl-*.log`.
+Before touching the stack, the campaign checks ssh access and the tools on each Spark (`bench/reseau.sh --verifier`). If any are missing, it stops saying which ones and leaves vLLM running. If an NCCL trial fails, `mpirun`'s output is displayed and kept in `bench/resultats/reseau-nccl-*.log`.
 
-**Installer les outils, sur chacun des deux Spark** (Open MPI, `ib_write_bw`, `ethtool`) :
+**Install the tools, on each of the two Sparks** (Open MPI, `ib_write_bw`, `ethtool`):
 
 ```bash
 sudo apt install perftest ethtool openmpi-bin libopenmpi-dev
 ```
 
-**Puis compiler `nccl-tests`, au même chemin sur les deux Spark** (`mpirun` lance `all_reduce_perf` au même endroit sur chaque nœud) :
+**Then build `nccl-tests`, at the same path on both Sparks** (`mpirun` launches `all_reduce_perf` at the same place on each node):
 
 ```bash
 sudo git clone https://github.com/NVIDIA/nccl-tests.git /opt/nccl-tests && sudo chown -R "$USER": /opt/nccl-tests
@@ -142,9 +144,9 @@ sudo git clone https://github.com/NVIDIA/nccl-tests.git /opt/nccl-tests && sudo 
 make -C /opt/nccl-tests -j MPI=1 MPI_HOME=/usr/lib/aarch64-linux-gnu/openmpi CUDA_HOME=/usr/local/cuda NVCC_GENCODE="-gencode=arch=compute_121,code=sm_121"
 ```
 
-`sm_121` est l'architecture du GB10. Si la compilation ne trouve pas `nccl.h`, NCCL n'est pas installé sur le système (vLLM a le sien, dans son conteneur). Deux solutions :
-- le paquet du dépôt CUDA de NVIDIA, s'il est proposé (`apt-cache policy libnccl-dev`) : `sudo apt install libnccl2 libnccl-dev` ;
-- sinon, compiler NCCL dans `/opt/nccl`, puis ajouter `NCCL_HOME=/opt/nccl/build` à la commande `make` de nccl-tests :
+`sm_121` is the GB10's architecture. If the build does not find `nccl.h`, NCCL is not installed on the system (vLLM has its own, inside its container). Two solutions:
+- the package from NVIDIA's CUDA repository, if offered (`apt-cache policy libnccl-dev`): `sudo apt install libnccl2 libnccl-dev`;
+- otherwise, build NCCL in `/opt/nccl`, then add `NCCL_HOME=/opt/nccl/build` to nccl-tests' `make` command:
 
 ```bash
 sudo git clone https://github.com/NVIDIA/nccl.git /opt/nccl && sudo chown -R "$USER": /opt/nccl
@@ -154,49 +156,49 @@ sudo git clone https://github.com/NVIDIA/nccl.git /opt/nccl && sudo chown -R "$U
 make -C /opt/nccl -j src.build CUDA_HOME=/usr/local/cuda NVCC_GENCODE="-gencode=arch=compute_121,code=sm_121"
 ```
 
-`reseau.sh` ajoute tout seul `/opt/nccl/build/lib` à `LD_LIBRARY_PATH` s'il existe, et le transmet à `mpirun` (autre dossier : `NCCL_HOME`). Pour un autre chemin que `/opt/nccl-tests/build`, ajoute `NCCL_TESTS = "…"` dans `[profils.spark.campagne.reseau]`.
+`reseau.sh` automatically adds `/opt/nccl/build/lib` to `LD_LIBRARY_PATH` if it exists, and passes it to `mpirun` (another folder: `NCCL_HOME`). For a path other than `/opt/nccl-tests/build`, add `NCCL_TESTS = "…"` in `[profils.spark.campagne.reseau]`.
 
-Vérification sans rien couper :
+Check without stopping anything:
 
 ```bash
 python3 -m bench campagne --phases 0 --duo-allume
 ```
 
-Ou seulement les outils :
+Or only the tools:
 
 ```bash
 NOEUDS="admin_spark4c7c@192.168.100.10 admin_spark19e5@192.168.100.11" IB_DEV=rocep1s0f0 IFACE=enp1s0f0np0 ./bench/reseau.sh --verifier
 ```
 
-### Phase 1 : à quoi sert chaque mode
+### Phase 1: what each mode is for
 
-- **`froid`** : chaque requête envoie un prompt unique. C'est le pire cas, celui du premier tour sur un gros dépôt.
-- **`prefixe`** : chaque client garde un historique fixe et n'ajoute qu'un suffixe de 2K tokens, comme une session OpenCode.
+- **`froid`** (cold): each request sends a unique prompt. This is the worst case, that of the first turn on a large repository.
+- **`prefixe`** (prefix): each client keeps a fixed history and only adds a 2K-token suffix, like an OpenCode session.
 
-Pour comparer avec et sans cache de préfixe, relance vLLM sans `--enable-prefix-caching`, puis refais `--mode prefixe`.
+To compare with and without the prefix cache, restart vLLM without `--enable-prefix-caching`, then redo `--mode prefixe`.
 
-Un palier « tient » quand trois conditions sont réunies :
-- le taux d'erreur reste sous l'objectif ;
-- la vitesse p95 de la requête la plus lente atteint `vitesse_min` du rôle ;
-- le TTFT p95 respecte l'objectif (3 s en préfixe ; en froid, proportionnel à la longueur, jusqu'à 45 s à 64K).
+A step "holds" when three conditions are met:
+- the error rate stays under the target;
+- the p95 speed of the slowest request reaches the role's `vitesse_min`;
+- the p95 TTFT meets the target (3 s in prefix mode; in cold mode, proportional to the length, up to 45 s at 64K).
 
-### Phase 2 : les clés
+### Phase 2: the keys
 
-`--creer-cles` crée une clé LiteLLM `bench-vdev-NN` par développeur virtuel, avec `max_parallel_requests` pris dans la config, puis les supprime à la fin. Sans cette option, tout le monde partage la clé maître et l'équité entre clés n'est pas testée. `--cles fichier.txt` permet de fournir ses propres clés.
+`--creer-cles` creates one LiteLLM key `bench-vdev-NN` per virtual developer, with `max_parallel_requests` taken from the config, then deletes them at the end. Without this option, everyone shares the master key and fairness between keys is not tested. `--cles file.txt` lets you provide your own keys.
 
-### Phase 3 : la lancer dans le réseau docker
+### Phase 3: run it inside the docker network
 
-TEI et le reranker n'ont pas de port publié, ni sur le PC de test ni sur le Spark 1. On lance donc la phase avec l'image du serveur MCP (ajoute `--profil spark` sur le Spark) :
+TEI and the reranker have no published port, neither on the test PC nor on Spark 1. So the phase is run with the MCP server's image (add `--profil spark` on the Spark):
 
 ```bash
 docker compose run --rm --no-deps -v ./bench:/b/bench -w /b mcp-docs python -m bench rag
 ```
 
-Les questions du rappel@5 sont dans [donnees/questions_rag.jsonl](donnees/questions_rag.jsonl) : 28 questions en français sur la GlobalPlatform Card Specification v2.3.1 (Public Release), le seul document de `docs-internes` publié en accès libre ; les normes ISO/IEC 7816 et 14443, sous licence, et les supports internes en sont exclus. Chaque ligne donne le fichier attendu (`source`, un bout du nom) et la page du PDF (`page`, un entier, comme dans Qdrant) ; une question compte comme trouvée si l'un des 5 premiers morceaux vient de ce fichier et de cette page. `reponse` sert à la relecture. Les anciens exemples sur la norme fictive du dépôt sont dans [donnees/questions_rag_exemple.jsonl](donnees/questions_rag_exemple.jsonl), utilisés par les tests.
+The recall@5 questions are in [donnees/questions_rag.jsonl](donnees/questions_rag.jsonl): 28 questions in French on the GlobalPlatform Card Specification v2.3.1 (Public Release), the only document of `docs-internes` published openly; the licensed ISO/IEC 7816 and 14443 standards and the internal materials are excluded. Each line gives the expected file (`source`, a piece of the name) and the PDF page (`page`, an integer, as in Qdrant); a question counts as found if one of the top 5 chunks comes from that file and that page. `reponse` (answer) is for review. The old examples on the repository's fictitious standard are in [donnees/questions_rag_exemple.jsonl](donnees/questions_rag_exemple.jsonl), used by the tests.
 
-### Phase 4 : sondes thermiques
+### Phase 4: thermal probes
 
-Lance une sonde par Spark **depuis une autre machine** (un poste), pour que le journal survive à une extinction :
+Launch one probe per Spark **from another machine** (a workstation), so that the log survives a shutdown:
 
 ```bash
 ssh admin_spark4c7c@192.168.8.106 python3 - --periode 10 < bench/sonde_noeud.py > bench/resultats/sonde-spark1.csv
@@ -206,59 +208,59 @@ ssh admin_spark4c7c@192.168.8.106 python3 - --periode 10 < bench/sonde_noeud.py 
 ssh admin_spark19e5@192.168.8.194 python3 - --periode 10 < bench/sonde_noeud.py > bench/resultats/sonde-spark2.csv
 ```
 
-Puis analyse les journaux :
+Then analyze the logs:
 
 ```bash
 python3 -m bench thermique bench/resultats/sonde-*.csv
 ```
 
-### Phase 5 : pannes
+### Phase 5: failures
 
-Chaque scénario de la config affiche sa consigne : tu provoques la panne et tu appuies sur Entrée. Avec `--executer`, la suite lance elle-même la `commande` du scénario, quand il en a une (sur le PC de test : arrêt de vLLM, redémarrage de LiteLLM ; sur le duo : redémarrage de vLLM, du `ray-worker` du Spark 2 par ssh, et de LiteLLM avec Postgres). Le duo n'a pas de modèle de repli : on mesure le temps de retour, à tenir sous 10 minutes. Passe `--cle <clé utilisateur>` pour vérifier qu'une vraie clé survit au redémarrage de LiteLLM et de Postgres.
+Each scenario of the config displays its instruction: you cause the failure and press Enter. With `--executer`, the suite itself runs the scenario's `commande`, when it has one (on the test PC: stopping vLLM, restarting LiteLLM; on the duo: restarting vLLM, Spark 2's `ray-worker` over ssh, and LiteLLM with Postgres). The duo has no fallback model: we measure the time to recovery, to be kept under 10 minutes. Pass `--cle <user key>` to check that a real key survives the restart of LiteLLM and Postgres.
 
-### Phase 7 : tickets internes
+### Phase 7: internal tickets
 
-Sur le duo, lance les tickets **depuis un poste** où OpenCode est configuré vers le Spark (`installer-opencode.sh`). Les questions vision (`--vision`) passent par LiteLLM : lance-les sur le Spark 1, avec un profil de modèle qui lit les images (Nemotron 3.5 Super VL).
+On the duo, run the tickets **from a workstation** where OpenCode is configured towards the Spark (`installer-opencode.sh`). The vision questions (`--vision`) go through LiteLLM: run them on Spark 1, with a model profile that reads images (Nemotron 3.5 Super VL).
 
-Chaque dossier de [donnees/taches/](donnees/taches/) contient :
-- un `tache.toml` avec la consigne, la commande de vérification, les fichiers protégés et les contrôles ;
-- un `depot/` avec le code de départ.
+Each folder of [donnees/taches/](donnees/taches/) contains:
+- a `tache.toml` with the instruction, the verification command, the protected files and the checks;
+- a `depot/` with the starting code.
 
-[tampon-circulaire](donnees/taches/tampon-circulaire/) est un exemple en C. Ajoute 15 à 20 tickets clos de votre historique : pilotes SPI ou I2C, ISR, portage, bug de timing.
+[tampon-circulaire](donnees/taches/tampon-circulaire/) (circular buffer) is a C example. Add 15 to 20 closed tickets from your history: SPI or I2C drivers, ISRs, porting, timing bugs.
 
-Pour chaque ticket, la suite :
-1. copie le dépôt dans un dossier temporaire ;
-2. lance `opencode run --auto` ;
-3. remet les fichiers protégés à leur état d'origine (un agent qui modifie les tests est signalé) ;
-4. décide de la réussite avec `verifier`, puis avec les `controles` (absence de `malloc`, cppcheck…).
+For each ticket, the suite:
+1. copies the repository into a temporary folder;
+2. runs `opencode run --auto`;
+3. restores the protected files to their original state (an agent that modifies the tests is flagged);
+4. decides success with `verifier`, then with the `controles` (checks: no `malloc`, cppcheck…).
 
-⚠ L'agent exécute ses commandes sans demander : ne pointe jamais `taches` vers un vrai dossier de travail.
+⚠ The agent executes its commands without asking: never point `taches` at a real working folder.
 
-## Journaux
+## Logs
 
-À la fin des phases `capacite`, `charge`, `rag`, `pannes` et `limites`, la suite copie les journaux de la période du test dans `bench/resultats/journaux/<phase>-<date>/`, avec un fichier par commande et un `bilan.json`. Elle le fait même si la phase échoue ou si tu l'interromps avec Ctrl+C.
+At the end of the `capacite`, `charge`, `rag`, `pannes` and `limites` phases, the suite copies the logs of the test period into `bench/resultats/journaux/<phase>-<date>/`, with one file per command and a `bilan.json`. It does so even if the phase fails or if you interrupt it with Ctrl+C.
 
-Les commandes viennent de la section `journaux.commandes` du profil. Sur le duo :
-- `vllm` et `litellm` : leurs journaux depuis le début de la phase ;
-- `vllm-demarrage` : arguments, cache de préfixe, MTP, mémoire KV ;
-- `spec-decoding` : taux d'acceptation du MTP et taux de réussite du cache de préfixe ;
-- `spark2-ray-worker` et `spark2-gpu` : le Spark 2, par ssh sur le câble ;
-- `ray`, `gpu`, `memoire`, `conteneurs` : l'état du duo ;
-- `reglages` et `version` : les variables `VLLM_*` et `DUO_*` de `.env` (avec `VLLM_API_KEY` masquée), et le commit utilisé.
+The commands come from the `journaux.commandes` section of the profile. On the duo:
+- `vllm` and `litellm`: their logs since the start of the phase;
+- `vllm-demarrage`: arguments, prefix cache, MTP, KV memory;
+- `spec-decoding`: MTP acceptance rate and prefix cache hit rate;
+- `spark2-ray-worker` and `spark2-gpu`: Spark 2, over ssh on the cable;
+- `ray`, `gpu`, `memoire`, `conteneurs`: the duo's state;
+- `reglages` and `version`: the `VLLM_*` and `DUO_*` variables of `.env` (with `VLLM_API_KEY` masked), and the commit used.
 
-Une commande qui échoue n'arrête rien, et son code de retour est noté dans `bilan.json`. Pour désactiver la collecte : `--sans-journaux`. Dans le conteneur de la phase 3, elle est sautée automatiquement.
+A failing command stops nothing, and its return code is noted in `bilan.json`. To disable collection: `--sans-journaux`. In the phase 3 container, it is skipped automatically.
 
-À la main, par exemple après un incident :
+By hand, for example after an incident:
 
 ```bash
 python3 -m bench journaux --minutes 120
 ```
 
-Relis le dossier avant de le transmettre : les journaux de LiteLLM peuvent contenir des noms de clés ou d'utilisateurs.
+Reread the folder before sending it: LiteLLM's logs may contain key or user names.
 
-## Tester la suite elle-même
+## Testing the suite itself
 
-Un faux serveur imite vLLM, LiteLLM, TEI et Qdrant, ce qui permet de valider toutes les phases sans GPU (environ 1 minute) :
+A fake server imitates vLLM, LiteLLM, TEI and Qdrant, which makes it possible to validate all phases without a GPU (about 1 minute):
 
 ```bash
 python3 -m unittest bench.tests.test_bench -v

@@ -1,0 +1,3035 @@
+{
+  "phase": "endurance",
+  "profil": "spark",
+  "date": "2026-12-14 07:09:24",
+  "duree_s": 28800.0,
+  "palier_cible": 30,
+  "cles_distinctes": 21,
+  "endurance": {
+    "devs": 21,
+    "fenetres": [
+      {
+        "requetes": 129,
+        "ok": 129,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 6.704,
+        "ttft_p95_s": 68.791,
+        "tpot_p95_ms": 188.3,
+        "vitesse_p50": 9.1,
+        "vitesse_p95": 5.3,
+        "itl_p99_ms": 1288.8,
+        "e2e_p95_s": 140.066,
+        "tokens_entree_moy": 24800,
+        "tokens_sortie": 66048,
+        "debit_sortie": 110.1,
+        "surcout_p95_ms": 5.8,
+        "ttft_chaud_p95_s": 25.37,
+        "par_role": {
+          "code-agent": {
+            "requetes": 129,
+            "ok": 129,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 6.704,
+            "ttft_p95_s": 68.791,
+            "tpot_p95_ms": 188.3,
+            "vitesse_p50": 9.1,
+            "vitesse_p95": 5.3,
+            "itl_p99_ms": 1288.8,
+            "e2e_p95_s": 140.066,
+            "tokens_entree_moy": 24800,
+            "tokens_sortie": 66048,
+            "debit_sortie": 110.1,
+            "surcout_p95_ms": 5.8
+          }
+        },
+        "rag": {
+          "appels": 29,
+          "erreurs": 0,
+          "embeddings_p95_ms": 129.6
+        },
+        "metriques": {
+          "kv_max": 0.58,
+          "attente_max": 19.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.811,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.5795454545454546,
+              "attente_max": 19.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 19,
+        "debut_min": 0.0
+      },
+      {
+        "requetes": 66,
+        "ok": 66,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 5.104,
+        "ttft_p95_s": 93.138,
+        "tpot_p95_ms": 497.1,
+        "vitesse_p50": 8.8,
+        "vitesse_p95": 2.0,
+        "itl_p99_ms": 4033.6,
+        "e2e_p95_s": 330.03,
+        "tokens_entree_moy": 40356,
+        "tokens_sortie": 33458,
+        "debit_sortie": 55.8,
+        "surcout_p95_ms": 3.4,
+        "ttft_chaud_p95_s": 93.138,
+        "par_role": {
+          "code-agent": {
+            "requetes": 66,
+            "ok": 66,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 5.104,
+            "ttft_p95_s": 93.138,
+            "tpot_p95_ms": 497.1,
+            "vitesse_p50": 8.8,
+            "vitesse_p95": 2.0,
+            "itl_p99_ms": 4033.6,
+            "e2e_p95_s": 330.03,
+            "tokens_entree_moy": 40356,
+            "tokens_sortie": 33458,
+            "debit_sortie": 55.8,
+            "surcout_p95_ms": 3.4
+          }
+        },
+        "rag": {
+          "appels": 15,
+          "erreurs": 0,
+          "embeddings_p95_ms": 87.8
+        },
+        "metriques": {
+          "kv_max": 0.832,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.514,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8319805194805194,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 10.0
+      },
+      {
+        "requetes": 37,
+        "ok": 37,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 77.748,
+        "ttft_p95_s": 101.5,
+        "tpot_p95_ms": 508.1,
+        "vitesse_p50": 2.2,
+        "vitesse_p95": 2.0,
+        "itl_p99_ms": 4887.3,
+        "e2e_p95_s": 344.893,
+        "tokens_entree_moy": 48153,
+        "tokens_sortie": 18944,
+        "debit_sortie": 31.6,
+        "surcout_p95_ms": 3.3,
+        "ttft_chaud_p95_s": 101.5,
+        "par_role": {
+          "code-agent": {
+            "requetes": 37,
+            "ok": 37,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 77.748,
+            "ttft_p95_s": 101.5,
+            "tpot_p95_ms": 508.1,
+            "vitesse_p50": 2.2,
+            "vitesse_p95": 2.0,
+            "itl_p99_ms": 4887.3,
+            "e2e_p95_s": 344.893,
+            "tokens_entree_moy": 48153,
+            "tokens_sortie": 18944,
+            "debit_sortie": 31.6,
+            "surcout_p95_ms": 3.3
+          }
+        },
+        "rag": {
+          "appels": 9,
+          "erreurs": 0,
+          "embeddings_p95_ms": 89.3
+        },
+        "metriques": {
+          "kv_max": 0.864,
+          "attente_max": 5.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.11,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.864448051948052,
+              "attente_max": 5.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 20.0
+      },
+      {
+        "requetes": 32,
+        "ok": 32,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 87.994,
+        "ttft_p95_s": 106.756,
+        "tpot_p95_ms": 572.3,
+        "vitesse_p50": 1.9,
+        "vitesse_p95": 1.7,
+        "itl_p99_ms": 5084.8,
+        "e2e_p95_s": 393.515,
+        "tokens_entree_moy": 54377,
+        "tokens_sortie": 16377,
+        "debit_sortie": 27.3,
+        "surcout_p95_ms": 3.6,
+        "ttft_chaud_p95_s": 106.756,
+        "par_role": {
+          "code-agent": {
+            "requetes": 32,
+            "ok": 32,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 87.994,
+            "ttft_p95_s": 106.756,
+            "tpot_p95_ms": 572.3,
+            "vitesse_p50": 1.9,
+            "vitesse_p95": 1.7,
+            "itl_p99_ms": 5084.8,
+            "e2e_p95_s": 393.515,
+            "tokens_entree_moy": 54377,
+            "tokens_sortie": 16377,
+            "debit_sortie": 27.3,
+            "surcout_p95_ms": 3.6
+          }
+        },
+        "rag": {
+          "appels": 7,
+          "erreurs": 0,
+          "embeddings_p95_ms": 66.7
+        },
+        "metriques": {
+          "kv_max": 0.95,
+          "attente_max": 5.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.096,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.950487012987013,
+              "attente_max": 5.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 30.0
+      },
+      {
+        "requetes": 30,
+        "ok": 30,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 96.129,
+        "ttft_p95_s": 115.488,
+        "tpot_p95_ms": 590.6,
+        "vitesse_p50": 1.7,
+        "vitesse_p95": 1.7,
+        "itl_p99_ms": 5166.6,
+        "e2e_p95_s": 414.304,
+        "tokens_entree_moy": 59531,
+        "tokens_sortie": 15360,
+        "debit_sortie": 25.6,
+        "surcout_p95_ms": 3.4,
+        "ttft_chaud_p95_s": 115.488,
+        "par_role": {
+          "code-agent": {
+            "requetes": 30,
+            "ok": 30,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 96.129,
+            "ttft_p95_s": 115.488,
+            "tpot_p95_ms": 590.6,
+            "vitesse_p50": 1.7,
+            "vitesse_p95": 1.7,
+            "itl_p99_ms": 5166.6,
+            "e2e_p95_s": 414.304,
+            "tokens_entree_moy": 59531,
+            "tokens_sortie": 15360,
+            "debit_sortie": 25.6,
+            "surcout_p95_ms": 3.4
+          }
+        },
+        "rag": {
+          "appels": 3,
+          "erreurs": 0,
+          "embeddings_p95_ms": 64.0
+        },
+        "metriques": {
+          "kv_max": 0.988,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.093,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9878246753246753,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 40.0
+      },
+      {
+        "requetes": 26,
+        "ok": 26,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 114.989,
+        "ttft_p95_s": 152.438,
+        "tpot_p95_ms": 665.8,
+        "vitesse_p50": 1.6,
+        "vitesse_p95": 1.5,
+        "itl_p99_ms": 5267.0,
+        "e2e_p95_s": 480.3,
+        "tokens_entree_moy": 63918,
+        "tokens_sortie": 13191,
+        "debit_sortie": 22.0,
+        "surcout_p95_ms": 3.6,
+        "ttft_chaud_p95_s": 152.438,
+        "par_role": {
+          "code-agent": {
+            "requetes": 26,
+            "ok": 26,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 114.989,
+            "ttft_p95_s": 152.438,
+            "tpot_p95_ms": 665.8,
+            "vitesse_p50": 1.6,
+            "vitesse_p95": 1.5,
+            "itl_p99_ms": 5267.0,
+            "e2e_p95_s": 480.3,
+            "tokens_entree_moy": 63918,
+            "tokens_sortie": 13191,
+            "debit_sortie": 22.0,
+            "surcout_p95_ms": 3.6
+          }
+        },
+        "rag": {
+          "appels": 6,
+          "erreurs": 0,
+          "embeddings_p95_ms": 97.1
+        },
+        "metriques": {
+          "kv_max": 0.999,
+          "attente_max": 7.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.08,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9991883116883117,
+              "attente_max": 7.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 50.0
+      },
+      {
+        "requetes": 26,
+        "ok": 26,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 2.201,
+        "ttft_p95_s": 126.743,
+        "tpot_p95_ms": 480.8,
+        "vitesse_p50": 24.3,
+        "vitesse_p95": 2.1,
+        "itl_p99_ms": 1997.6,
+        "e2e_p95_s": 372.792,
+        "tokens_entree_moy": 51892,
+        "tokens_sortie": 13312,
+        "debit_sortie": 22.2,
+        "surcout_p95_ms": 3.0,
+        "ttft_chaud_p95_s": 137.099,
+        "par_role": {
+          "code-agent": {
+            "requetes": 26,
+            "ok": 26,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 2.201,
+            "ttft_p95_s": 126.743,
+            "tpot_p95_ms": 480.8,
+            "vitesse_p50": 24.3,
+            "vitesse_p95": 2.1,
+            "itl_p99_ms": 1997.6,
+            "e2e_p95_s": 372.792,
+            "tokens_entree_moy": 51892,
+            "tokens_sortie": 13312,
+            "debit_sortie": 22.2,
+            "surcout_p95_ms": 3.0
+          }
+        },
+        "rag": {
+          "appels": 5,
+          "erreurs": 0,
+          "embeddings_p95_ms": 65.2
+        },
+        "metriques": {
+          "kv_max": 0.982,
+          "attente_max": 6.0,
+          "en_cours_max": 15.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.744,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9821428571428571,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 60.0
+      },
+      {
+        "requetes": 35,
+        "ok": 16,
+        "taux_erreur": 0.5429,
+        "erreurs": {
+          "0": 5,
+          "200 délai dépassé": 14
+        },
+        "exemples_erreurs": [
+          "TimeoutError: timed out"
+        ],
+        "ttft_p50_s": 1.351,
+        "ttft_p95_s": 30.12,
+        "tpot_p95_ms": 619.0,
+        "vitesse_p50": 23.2,
+        "vitesse_p95": 1.6,
+        "itl_p99_ms": 3803.6,
+        "e2e_p95_s": 346.451,
+        "tokens_entree_moy": 47722,
+        "tokens_sortie": 8192,
+        "debit_sortie": 13.7,
+        "surcout_p95_ms": 3.7,
+        "ttft_chaud_p95_s": 30.12,
+        "par_role": {
+          "code-agent": {
+            "requetes": 35,
+            "ok": 16,
+            "taux_erreur": 0.5429,
+            "erreurs": {
+              "0": 5,
+              "200 délai dépassé": 14
+            },
+            "exemples_erreurs": [
+              "TimeoutError: timed out"
+            ],
+            "ttft_p50_s": 1.351,
+            "ttft_p95_s": 30.12,
+            "tpot_p95_ms": 619.0,
+            "vitesse_p50": 23.2,
+            "vitesse_p95": 1.6,
+            "itl_p99_ms": 3803.6,
+            "e2e_p95_s": 346.451,
+            "tokens_entree_moy": 47722,
+            "tokens_sortie": 8192,
+            "debit_sortie": 13.7,
+            "surcout_p95_ms": 3.7
+          }
+        },
+        "rag": {
+          "appels": 10,
+          "erreurs": 0,
+          "embeddings_p95_ms": 392.6
+        },
+        "metriques": {
+          "kv_max": 0.998,
+          "attente_max": 13.0,
+          "en_cours_max": 15.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.423,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9983766233766234,
+              "attente_max": 13.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 70.0
+      },
+      {
+        "requetes": 28,
+        "ok": 28,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 116.41,
+        "ttft_p95_s": 271.56,
+        "tpot_p95_ms": 677.4,
+        "vitesse_p50": 1.7,
+        "vitesse_p95": 1.5,
+        "itl_p99_ms": 5545.1,
+        "e2e_p95_s": 572.024,
+        "tokens_entree_moy": 58965,
+        "tokens_sortie": 14131,
+        "debit_sortie": 23.6,
+        "surcout_p95_ms": 3.3,
+        "ttft_chaud_p95_s": 271.677,
+        "par_role": {
+          "code-agent": {
+            "requetes": 28,
+            "ok": 28,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 116.41,
+            "ttft_p95_s": 271.56,
+            "tpot_p95_ms": 677.4,
+            "vitesse_p50": 1.7,
+            "vitesse_p95": 1.5,
+            "itl_p99_ms": 5545.1,
+            "e2e_p95_s": 572.024,
+            "tokens_entree_moy": 58965,
+            "tokens_sortie": 14131,
+            "debit_sortie": 23.6,
+            "surcout_p95_ms": 3.3
+          }
+        },
+        "rag": {
+          "appels": 8,
+          "erreurs": 0,
+          "embeddings_p95_ms": 68.7
+        },
+        "metriques": {
+          "kv_max": 0.989,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.103,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9886363636363636,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 80.0
+      },
+      {
+        "requetes": 32,
+        "ok": 32,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 139.116,
+        "ttft_p95_s": 163.236,
+        "tpot_p95_ms": 652.8,
+        "vitesse_p50": 1.7,
+        "vitesse_p95": 1.5,
+        "itl_p99_ms": 5339.0,
+        "e2e_p95_s": 463.718,
+        "tokens_entree_moy": 55153,
+        "tokens_sortie": 16384,
+        "debit_sortie": 27.3,
+        "surcout_p95_ms": 3.2,
+        "ttft_chaud_p95_s": 164.125,
+        "par_role": {
+          "code-agent": {
+            "requetes": 32,
+            "ok": 32,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 139.116,
+            "ttft_p95_s": 163.236,
+            "tpot_p95_ms": 652.8,
+            "vitesse_p50": 1.7,
+            "vitesse_p95": 1.5,
+            "itl_p99_ms": 5339.0,
+            "e2e_p95_s": 463.718,
+            "tokens_entree_moy": 55153,
+            "tokens_sortie": 16384,
+            "debit_sortie": 27.3,
+            "surcout_p95_ms": 3.2
+          }
+        },
+        "rag": {
+          "appels": 6,
+          "erreurs": 0,
+          "embeddings_p95_ms": 64.9
+        },
+        "metriques": {
+          "kv_max": 0.919,
+          "attente_max": 7.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.108,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9188311688311688,
+              "attente_max": 7.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 90.0
+      },
+      {
+        "requetes": 34,
+        "ok": 34,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 93.124,
+        "ttft_p95_s": 131.37,
+        "tpot_p95_ms": 517.8,
+        "vitesse_p50": 2.2,
+        "vitesse_p95": 1.9,
+        "itl_p99_ms": 5202.7,
+        "e2e_p95_s": 366.771,
+        "tokens_entree_moy": 46624,
+        "tokens_sortie": 17408,
+        "debit_sortie": 29.0,
+        "surcout_p95_ms": 2.9,
+        "ttft_chaud_p95_s": 131.766,
+        "par_role": {
+          "code-agent": {
+            "requetes": 34,
+            "ok": 34,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 93.124,
+            "ttft_p95_s": 131.37,
+            "tpot_p95_ms": 517.8,
+            "vitesse_p50": 2.2,
+            "vitesse_p95": 1.9,
+            "itl_p99_ms": 5202.7,
+            "e2e_p95_s": 366.771,
+            "tokens_entree_moy": 46624,
+            "tokens_sortie": 17408,
+            "debit_sortie": 29.0,
+            "surcout_p95_ms": 2.9
+          }
+        },
+        "rag": {
+          "appels": 7,
+          "erreurs": 0,
+          "embeddings_p95_ms": 82.8
+        },
+        "metriques": {
+          "kv_max": 0.848,
+          "attente_max": 7.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.12,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8482142857142857,
+              "attente_max": 7.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 100.0
+      },
+      {
+        "requetes": 30,
+        "ok": 30,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 90.392,
+        "ttft_p95_s": 120.438,
+        "tpot_p95_ms": 653.3,
+        "vitesse_p50": 1.8,
+        "vitesse_p95": 1.5,
+        "itl_p99_ms": 5242.6,
+        "e2e_p95_s": 421.333,
+        "tokens_entree_moy": 49260,
+        "tokens_sortie": 15231,
+        "debit_sortie": 25.4,
+        "surcout_p95_ms": 3.4,
+        "ttft_chaud_p95_s": 120.438,
+        "par_role": {
+          "code-agent": {
+            "requetes": 30,
+            "ok": 30,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 90.392,
+            "ttft_p95_s": 120.438,
+            "tpot_p95_ms": 653.3,
+            "vitesse_p50": 1.8,
+            "vitesse_p95": 1.5,
+            "itl_p99_ms": 5242.6,
+            "e2e_p95_s": 421.333,
+            "tokens_entree_moy": 49260,
+            "tokens_sortie": 15231,
+            "debit_sortie": 25.4,
+            "surcout_p95_ms": 3.4
+          }
+        },
+        "rag": {
+          "appels": 4,
+          "erreurs": 0,
+          "embeddings_p95_ms": 66.0
+        },
+        "metriques": {
+          "kv_max": 0.895,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.114,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8952922077922078,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 110.0
+      },
+      {
+        "requetes": 15,
+        "ok": 15,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 1.637,
+        "ttft_p95_s": 49.823,
+        "tpot_p95_ms": 243.3,
+        "vitesse_p50": 23.6,
+        "vitesse_p95": 4.1,
+        "itl_p99_ms": 1783.8,
+        "e2e_p95_s": 171.367,
+        "tokens_entree_moy": 41394,
+        "tokens_sortie": 7680,
+        "debit_sortie": 12.8,
+        "surcout_p95_ms": 2.8,
+        "ttft_chaud_p95_s": 51.121,
+        "par_role": {
+          "code-agent": {
+            "requetes": 15,
+            "ok": 15,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 1.637,
+            "ttft_p95_s": 49.823,
+            "tpot_p95_ms": 243.3,
+            "vitesse_p50": 23.6,
+            "vitesse_p95": 4.1,
+            "itl_p99_ms": 1783.8,
+            "e2e_p95_s": 171.367,
+            "tokens_entree_moy": 41394,
+            "tokens_sortie": 7680,
+            "debit_sortie": 12.8,
+            "surcout_p95_ms": 2.8
+          }
+        },
+        "rag": {
+          "appels": 3,
+          "erreurs": 0,
+          "embeddings_p95_ms": 50.8
+        },
+        "metriques": {
+          "kv_max": 0.792,
+          "attente_max": 5.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.75,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.7922077922077921,
+              "attente_max": 5.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 120.0
+      },
+      {
+        "requetes": 31,
+        "ok": 11,
+        "taux_erreur": 0.6452,
+        "erreurs": {
+          "0": 4,
+          "200 délai dépassé": 16
+        },
+        "exemples_erreurs": [
+          "TimeoutError: timed out"
+        ],
+        "ttft_p50_s": 2.07,
+        "ttft_p95_s": 29.89,
+        "tpot_p95_ms": 159.5,
+        "vitesse_p50": 23.2,
+        "vitesse_p95": 6.3,
+        "itl_p99_ms": 1271.9,
+        "e2e_p95_s": 101.886,
+        "tokens_entree_moy": 56938,
+        "tokens_sortie": 5632,
+        "debit_sortie": 9.4,
+        "surcout_p95_ms": 2.9,
+        "ttft_chaud_p95_s": 29.89,
+        "par_role": {
+          "code-agent": {
+            "requetes": 31,
+            "ok": 11,
+            "taux_erreur": 0.6452,
+            "erreurs": {
+              "0": 4,
+              "200 délai dépassé": 16
+            },
+            "exemples_erreurs": [
+              "TimeoutError: timed out"
+            ],
+            "ttft_p50_s": 2.07,
+            "ttft_p95_s": 29.89,
+            "tpot_p95_ms": 159.5,
+            "vitesse_p50": 23.2,
+            "vitesse_p95": 6.3,
+            "itl_p99_ms": 1271.9,
+            "e2e_p95_s": 101.886,
+            "tokens_entree_moy": 56938,
+            "tokens_sortie": 5632,
+            "debit_sortie": 9.4,
+            "surcout_p95_ms": 2.9
+          }
+        },
+        "rag": {
+          "appels": 6,
+          "erreurs": 0,
+          "embeddings_p95_ms": 352.8
+        },
+        "metriques": {
+          "kv_max": 0.862,
+          "attente_max": 20.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.493,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.862012987012987,
+              "attente_max": 20.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 130.0
+      },
+      {
+        "requetes": 24,
+        "ok": 24,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 135.305,
+        "ttft_p95_s": 347.616,
+        "tpot_p95_ms": 793.3,
+        "vitesse_p50": 2.0,
+        "vitesse_p95": 1.3,
+        "itl_p99_ms": 5774.9,
+        "e2e_p95_s": 752.575,
+        "tokens_entree_moy": 53149,
+        "tokens_sortie": 12288,
+        "debit_sortie": 20.5,
+        "surcout_p95_ms": 2.8,
+        "ttft_chaud_p95_s": 347.616,
+        "par_role": {
+          "code-agent": {
+            "requetes": 24,
+            "ok": 24,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 135.305,
+            "ttft_p95_s": 347.616,
+            "tpot_p95_ms": 793.3,
+            "vitesse_p50": 2.0,
+            "vitesse_p95": 1.3,
+            "itl_p99_ms": 5774.9,
+            "e2e_p95_s": 752.575,
+            "tokens_entree_moy": 53149,
+            "tokens_sortie": 12288,
+            "debit_sortie": 20.5,
+            "surcout_p95_ms": 2.8
+          }
+        },
+        "rag": {
+          "appels": 7,
+          "erreurs": 0,
+          "embeddings_p95_ms": 607.4
+        },
+        "metriques": {
+          "kv_max": 0.9,
+          "attente_max": 11.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.101,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9001623376623377,
+              "attente_max": 11.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 140.0
+      },
+      {
+        "requetes": 24,
+        "ok": 24,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 200.311,
+        "ttft_p95_s": 295.674,
+        "tpot_p95_ms": 823.4,
+        "vitesse_p50": 1.4,
+        "vitesse_p95": 1.2,
+        "itl_p99_ms": 5903.1,
+        "e2e_p95_s": 709.185,
+        "tokens_entree_moy": 56836,
+        "tokens_sortie": 12288,
+        "debit_sortie": 20.5,
+        "surcout_p95_ms": 3.1,
+        "ttft_chaud_p95_s": 295.674,
+        "par_role": {
+          "code-agent": {
+            "requetes": 24,
+            "ok": 24,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 200.311,
+            "ttft_p95_s": 295.674,
+            "tpot_p95_ms": 823.4,
+            "vitesse_p50": 1.4,
+            "vitesse_p95": 1.2,
+            "itl_p99_ms": 5903.1,
+            "e2e_p95_s": 709.185,
+            "tokens_entree_moy": 56836,
+            "tokens_sortie": 12288,
+            "debit_sortie": 20.5,
+            "surcout_p95_ms": 3.1
+          }
+        },
+        "rag": {
+          "appels": 1,
+          "erreurs": 0,
+          "embeddings_p95_ms": 44.3
+        },
+        "metriques": {
+          "kv_max": 0.929,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.111,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9285714285714286,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 150.0
+      },
+      {
+        "requetes": 20,
+        "ok": 20,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 155.068,
+        "ttft_p95_s": 209.925,
+        "tpot_p95_ms": 800.6,
+        "vitesse_p50": 1.3,
+        "vitesse_p95": 1.2,
+        "itl_p99_ms": 5812.6,
+        "e2e_p95_s": 599.208,
+        "tokens_entree_moy": 50954,
+        "tokens_sortie": 10240,
+        "debit_sortie": 17.1,
+        "surcout_p95_ms": 2.7,
+        "ttft_chaud_p95_s": 210.979,
+        "par_role": {
+          "code-agent": {
+            "requetes": 20,
+            "ok": 20,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 155.068,
+            "ttft_p95_s": 209.925,
+            "tpot_p95_ms": 800.6,
+            "vitesse_p50": 1.3,
+            "vitesse_p95": 1.2,
+            "itl_p99_ms": 5812.6,
+            "e2e_p95_s": 599.208,
+            "tokens_entree_moy": 50954,
+            "tokens_sortie": 10240,
+            "debit_sortie": 17.1,
+            "surcout_p95_ms": 2.7
+          }
+        },
+        "rag": {
+          "appels": 3,
+          "erreurs": 0,
+          "embeddings_p95_ms": 75.1
+        },
+        "metriques": {
+          "kv_max": 0.912,
+          "attente_max": 7.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.107,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9123376623376623,
+              "attente_max": 7.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 160.0
+      },
+      {
+        "requetes": 27,
+        "ok": 27,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 160.467,
+        "ttft_p95_s": 208.933,
+        "tpot_p95_ms": 812.5,
+        "vitesse_p50": 1.5,
+        "vitesse_p95": 1.2,
+        "itl_p99_ms": 5875.8,
+        "e2e_p95_s": 569.036,
+        "tokens_entree_moy": 48799,
+        "tokens_sortie": 13824,
+        "debit_sortie": 23.0,
+        "surcout_p95_ms": 3.5,
+        "ttft_chaud_p95_s": 209.026,
+        "par_role": {
+          "code-agent": {
+            "requetes": 27,
+            "ok": 27,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 160.467,
+            "ttft_p95_s": 208.933,
+            "tpot_p95_ms": 812.5,
+            "vitesse_p50": 1.5,
+            "vitesse_p95": 1.2,
+            "itl_p99_ms": 5875.8,
+            "e2e_p95_s": 569.036,
+            "tokens_entree_moy": 48799,
+            "tokens_sortie": 13824,
+            "debit_sortie": 23.0,
+            "surcout_p95_ms": 3.5
+          }
+        },
+        "rag": {
+          "appels": 7,
+          "erreurs": 0,
+          "embeddings_p95_ms": 59.7
+        },
+        "metriques": {
+          "kv_max": 0.904,
+          "attente_max": 8.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.113,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9042207792207793,
+              "attente_max": 8.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 170.0
+      },
+      {
+        "requetes": 13,
+        "ok": 13,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 2.112,
+        "ttft_p95_s": 53.874,
+        "tpot_p95_ms": 334.7,
+        "vitesse_p50": 23.3,
+        "vitesse_p95": 3.0,
+        "itl_p99_ms": 2611.9,
+        "e2e_p95_s": 222.496,
+        "tokens_entree_moy": 54958,
+        "tokens_sortie": 6656,
+        "debit_sortie": 11.1,
+        "surcout_p95_ms": 2.4,
+        "ttft_chaud_p95_s": 53.874,
+        "par_role": {
+          "code-agent": {
+            "requetes": 13,
+            "ok": 13,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 2.112,
+            "ttft_p95_s": 53.874,
+            "tpot_p95_ms": 334.7,
+            "vitesse_p50": 23.3,
+            "vitesse_p95": 3.0,
+            "itl_p99_ms": 2611.9,
+            "e2e_p95_s": 222.496,
+            "tokens_entree_moy": 54958,
+            "tokens_sortie": 6656,
+            "debit_sortie": 11.1,
+            "surcout_p95_ms": 2.4
+          }
+        },
+        "rag": {
+          "appels": 2,
+          "erreurs": 0,
+          "embeddings_p95_ms": 49.9
+        },
+        "metriques": {
+          "kv_max": 0.809,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.795,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8092532467532467,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 180.0
+      },
+      {
+        "requetes": 34,
+        "ok": 14,
+        "taux_erreur": 0.5882,
+        "erreurs": {
+          "0": 5,
+          "200 délai dépassé": 15
+        },
+        "exemples_erreurs": [
+          "TimeoutError: timed out"
+        ],
+        "ttft_p50_s": 4.904,
+        "ttft_p95_s": 36.275,
+        "tpot_p95_ms": 93.6,
+        "vitesse_p50": 19.1,
+        "vitesse_p95": 10.7,
+        "itl_p99_ms": 74.6,
+        "e2e_p95_s": 83.101,
+        "tokens_entree_moy": 48573,
+        "tokens_sortie": 7168,
+        "debit_sortie": 11.9,
+        "surcout_p95_ms": 2.8,
+        "ttft_chaud_p95_s": 36.544,
+        "par_role": {
+          "code-agent": {
+            "requetes": 34,
+            "ok": 14,
+            "taux_erreur": 0.5882,
+            "erreurs": {
+              "0": 5,
+              "200 délai dépassé": 15
+            },
+            "exemples_erreurs": [
+              "TimeoutError: timed out"
+            ],
+            "ttft_p50_s": 4.904,
+            "ttft_p95_s": 36.275,
+            "tpot_p95_ms": 93.6,
+            "vitesse_p50": 19.1,
+            "vitesse_p95": 10.7,
+            "itl_p99_ms": 74.6,
+            "e2e_p95_s": 83.101,
+            "tokens_entree_moy": 48573,
+            "tokens_sortie": 7168,
+            "debit_sortie": 11.9,
+            "surcout_p95_ms": 2.8
+          }
+        },
+        "rag": {
+          "appels": 8,
+          "erreurs": 0,
+          "embeddings_p95_ms": 272.0
+        },
+        "metriques": {
+          "kv_max": 0.698,
+          "attente_max": 19.0,
+          "en_cours_max": 14.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.458,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.698051948051948,
+              "attente_max": 19.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 190.0
+      },
+      {
+        "requetes": 27,
+        "ok": 27,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 159.719,
+        "ttft_p95_s": 354.553,
+        "tpot_p95_ms": 691.4,
+        "vitesse_p50": 2.2,
+        "vitesse_p95": 1.4,
+        "itl_p99_ms": 5421.2,
+        "e2e_p95_s": 701.326,
+        "tokens_entree_moy": 46960,
+        "tokens_sortie": 13824,
+        "debit_sortie": 23.0,
+        "surcout_p95_ms": 3.5,
+        "ttft_chaud_p95_s": 354.976,
+        "par_role": {
+          "code-agent": {
+            "requetes": 27,
+            "ok": 27,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 159.719,
+            "ttft_p95_s": 354.553,
+            "tpot_p95_ms": 691.4,
+            "vitesse_p50": 2.2,
+            "vitesse_p95": 1.4,
+            "itl_p99_ms": 5421.2,
+            "e2e_p95_s": 701.326,
+            "tokens_entree_moy": 46960,
+            "tokens_sortie": 13824,
+            "debit_sortie": 23.0,
+            "surcout_p95_ms": 3.5
+          }
+        },
+        "rag": {
+          "appels": 2,
+          "erreurs": 0,
+          "embeddings_p95_ms": 77.5
+        },
+        "metriques": {
+          "kv_max": 0.802,
+          "attente_max": 8.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.153,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.801948051948052,
+              "attente_max": 8.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 200.0
+      },
+      {
+        "requetes": 30,
+        "ok": 30,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 135.936,
+        "ttft_p95_s": 249.434,
+        "tpot_p95_ms": 655.3,
+        "vitesse_p50": 1.8,
+        "vitesse_p95": 1.5,
+        "itl_p99_ms": 5293.2,
+        "e2e_p95_s": 513.289,
+        "tokens_entree_moy": 45869,
+        "tokens_sortie": 15360,
+        "debit_sortie": 25.6,
+        "surcout_p95_ms": 3.0,
+        "ttft_chaud_p95_s": 249.438,
+        "par_role": {
+          "code-agent": {
+            "requetes": 30,
+            "ok": 30,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 135.936,
+            "ttft_p95_s": 249.434,
+            "tpot_p95_ms": 655.3,
+            "vitesse_p50": 1.8,
+            "vitesse_p95": 1.5,
+            "itl_p99_ms": 5293.2,
+            "e2e_p95_s": 513.289,
+            "tokens_entree_moy": 45869,
+            "tokens_sortie": 15360,
+            "debit_sortie": 25.6,
+            "surcout_p95_ms": 3.0
+          }
+        },
+        "rag": {
+          "appels": 7,
+          "erreurs": 0,
+          "embeddings_p95_ms": 74.0
+        },
+        "metriques": {
+          "kv_max": 0.775,
+          "attente_max": 7.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.145,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.7751623376623377,
+              "attente_max": 7.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 19,
+        "debut_min": 210.0
+      },
+      {
+        "requetes": 31,
+        "ok": 31,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 102.973,
+        "ttft_p95_s": 163.332,
+        "tpot_p95_ms": 642.8,
+        "vitesse_p50": 2.0,
+        "vitesse_p95": 1.6,
+        "itl_p99_ms": 5069.0,
+        "e2e_p95_s": 470.997,
+        "tokens_entree_moy": 38311,
+        "tokens_sortie": 15665,
+        "debit_sortie": 26.1,
+        "surcout_p95_ms": 3.1,
+        "ttft_chaud_p95_s": 163.623,
+        "par_role": {
+          "code-agent": {
+            "requetes": 31,
+            "ok": 31,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 102.973,
+            "ttft_p95_s": 163.332,
+            "tpot_p95_ms": 642.8,
+            "vitesse_p50": 2.0,
+            "vitesse_p95": 1.6,
+            "itl_p99_ms": 5069.0,
+            "e2e_p95_s": 470.997,
+            "tokens_entree_moy": 38311,
+            "tokens_sortie": 15665,
+            "debit_sortie": 26.1,
+            "surcout_p95_ms": 3.1
+          }
+        },
+        "rag": {
+          "appels": 6,
+          "erreurs": 0,
+          "embeddings_p95_ms": 81.3
+        },
+        "metriques": {
+          "kv_max": 0.738,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.128,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.7378246753246753,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 19,
+        "debut_min": 220.0
+      },
+      {
+        "requetes": 27,
+        "ok": 27,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 102.078,
+        "ttft_p95_s": 176.343,
+        "tpot_p95_ms": 697.0,
+        "vitesse_p50": 1.6,
+        "vitesse_p95": 1.4,
+        "itl_p99_ms": 5292.0,
+        "e2e_p95_s": 488.337,
+        "tokens_entree_moy": 42889,
+        "tokens_sortie": 13824,
+        "debit_sortie": 23.0,
+        "surcout_p95_ms": 2.9,
+        "ttft_chaud_p95_s": 176.343,
+        "par_role": {
+          "code-agent": {
+            "requetes": 27,
+            "ok": 27,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 102.078,
+            "ttft_p95_s": 176.343,
+            "tpot_p95_ms": 697.0,
+            "vitesse_p50": 1.6,
+            "vitesse_p95": 1.4,
+            "itl_p99_ms": 5292.0,
+            "e2e_p95_s": 488.337,
+            "tokens_entree_moy": 42889,
+            "tokens_sortie": 13824,
+            "debit_sortie": 23.0,
+            "surcout_p95_ms": 2.9
+          }
+        },
+        "rag": {
+          "appels": 7,
+          "erreurs": 0,
+          "embeddings_p95_ms": 62.6
+        },
+        "metriques": {
+          "kv_max": 0.788,
+          "attente_max": 5.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.127,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.7881493506493507,
+              "attente_max": 5.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 230.0
+      },
+      {
+        "requetes": 16,
+        "ok": 16,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 2.647,
+        "ttft_p95_s": 118.712,
+        "tpot_p95_ms": 716.2,
+        "vitesse_p50": 23.2,
+        "vitesse_p95": 1.4,
+        "itl_p99_ms": 4442.7,
+        "e2e_p95_s": 484.711,
+        "tokens_entree_moy": 55765,
+        "tokens_sortie": 8192,
+        "debit_sortie": 13.7,
+        "surcout_p95_ms": 3.0,
+        "ttft_chaud_p95_s": 119.245,
+        "par_role": {
+          "code-agent": {
+            "requetes": 16,
+            "ok": 16,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 2.647,
+            "ttft_p95_s": 118.712,
+            "tpot_p95_ms": 716.2,
+            "vitesse_p50": 23.2,
+            "vitesse_p95": 1.4,
+            "itl_p99_ms": 4442.7,
+            "e2e_p95_s": 484.711,
+            "tokens_entree_moy": 55765,
+            "tokens_sortie": 8192,
+            "debit_sortie": 13.7,
+            "surcout_p95_ms": 3.0
+          }
+        },
+        "rag": {
+          "appels": 4,
+          "erreurs": 0,
+          "embeddings_p95_ms": 65.0
+        },
+        "metriques": {
+          "kv_max": 0.799,
+          "attente_max": 5.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.752,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.7987012987012987,
+              "attente_max": 5.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 240.0
+      },
+      {
+        "requetes": 30,
+        "ok": 10,
+        "taux_erreur": 0.6667,
+        "erreurs": {
+          "0": 5,
+          "200 délai dépassé": 15
+        },
+        "exemples_erreurs": [
+          "TimeoutError: timed out"
+        ],
+        "ttft_p50_s": 3.064,
+        "ttft_p95_s": 13.381,
+        "tpot_p95_ms": 245.9,
+        "vitesse_p50": 23.3,
+        "vitesse_p95": 4.1,
+        "itl_p99_ms": 1956.8,
+        "e2e_p95_s": 132.874,
+        "tokens_entree_moy": 49723,
+        "tokens_sortie": 5120,
+        "debit_sortie": 8.5,
+        "surcout_p95_ms": 2.9,
+        "ttft_chaud_p95_s": 13.381,
+        "par_role": {
+          "code-agent": {
+            "requetes": 30,
+            "ok": 10,
+            "taux_erreur": 0.6667,
+            "erreurs": {
+              "0": 5,
+              "200 délai dépassé": 15
+            },
+            "exemples_erreurs": [
+              "TimeoutError: timed out"
+            ],
+            "ttft_p50_s": 3.064,
+            "ttft_p95_s": 13.381,
+            "tpot_p95_ms": 245.9,
+            "vitesse_p50": 23.3,
+            "vitesse_p95": 4.1,
+            "itl_p99_ms": 1956.8,
+            "e2e_p95_s": 132.874,
+            "tokens_entree_moy": 49723,
+            "tokens_sortie": 5120,
+            "debit_sortie": 8.5,
+            "surcout_p95_ms": 2.9
+          }
+        },
+        "rag": {
+          "appels": 5,
+          "erreurs": 0,
+          "embeddings_p95_ms": 440.4
+        },
+        "metriques": {
+          "kv_max": 0.791,
+          "attente_max": 13.0,
+          "en_cours_max": 15.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.406,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.7905844155844156,
+              "attente_max": 13.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 250.0
+      },
+      {
+        "requetes": 23,
+        "ok": 23,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 134.578,
+        "ttft_p95_s": 365.739,
+        "tpot_p95_ms": 767.4,
+        "vitesse_p50": 1.5,
+        "vitesse_p95": 1.3,
+        "itl_p99_ms": 5614.4,
+        "e2e_p95_s": 689.571,
+        "tokens_entree_moy": 51770,
+        "tokens_sortie": 11776,
+        "debit_sortie": 19.6,
+        "surcout_p95_ms": 3.3,
+        "ttft_chaud_p95_s": 365.739,
+        "par_role": {
+          "code-agent": {
+            "requetes": 23,
+            "ok": 23,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 134.578,
+            "ttft_p95_s": 365.739,
+            "tpot_p95_ms": 767.4,
+            "vitesse_p50": 1.5,
+            "vitesse_p95": 1.3,
+            "itl_p99_ms": 5614.4,
+            "e2e_p95_s": 689.571,
+            "tokens_entree_moy": 51770,
+            "tokens_sortie": 11776,
+            "debit_sortie": 19.6,
+            "surcout_p95_ms": 3.3
+          }
+        },
+        "rag": {
+          "appels": 4,
+          "erreurs": 0,
+          "embeddings_p95_ms": 72.8
+        },
+        "metriques": {
+          "kv_max": 0.86,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.112,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8603896103896104,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 260.0
+      },
+      {
+        "requetes": 26,
+        "ok": 26,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 124.096,
+        "ttft_p95_s": 161.158,
+        "tpot_p95_ms": 765.7,
+        "vitesse_p50": 1.5,
+        "vitesse_p95": 1.3,
+        "itl_p99_ms": 5657.3,
+        "e2e_p95_s": 541.439,
+        "tokens_entree_moy": 52820,
+        "tokens_sortie": 13312,
+        "debit_sortie": 22.2,
+        "surcout_p95_ms": 3.2,
+        "ttft_chaud_p95_s": 161.207,
+        "par_role": {
+          "code-agent": {
+            "requetes": 26,
+            "ok": 26,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 124.096,
+            "ttft_p95_s": 161.158,
+            "tpot_p95_ms": 765.7,
+            "vitesse_p50": 1.5,
+            "vitesse_p95": 1.3,
+            "itl_p99_ms": 5657.3,
+            "e2e_p95_s": 541.439,
+            "tokens_entree_moy": 52820,
+            "tokens_sortie": 13312,
+            "debit_sortie": 22.2,
+            "surcout_p95_ms": 3.2
+          }
+        },
+        "rag": {
+          "appels": 5,
+          "erreurs": 0,
+          "embeddings_p95_ms": 66.6
+        },
+        "metriques": {
+          "kv_max": 0.909,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.108,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9090909090909091,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 270.0
+      },
+      {
+        "requetes": 21,
+        "ok": 21,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 166.279,
+        "ttft_p95_s": 208.398,
+        "tpot_p95_ms": 839.0,
+        "vitesse_p50": 1.3,
+        "vitesse_p95": 1.2,
+        "itl_p99_ms": 5819.1,
+        "e2e_p95_s": 604.356,
+        "tokens_entree_moy": 51630,
+        "tokens_sortie": 10752,
+        "debit_sortie": 17.9,
+        "surcout_p95_ms": 3.3,
+        "ttft_chaud_p95_s": 208.609,
+        "par_role": {
+          "code-agent": {
+            "requetes": 21,
+            "ok": 21,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 166.279,
+            "ttft_p95_s": 208.398,
+            "tpot_p95_ms": 839.0,
+            "vitesse_p50": 1.3,
+            "vitesse_p95": 1.2,
+            "itl_p99_ms": 5819.1,
+            "e2e_p95_s": 604.356,
+            "tokens_entree_moy": 51630,
+            "tokens_sortie": 10752,
+            "debit_sortie": 17.9,
+            "surcout_p95_ms": 3.3
+          }
+        },
+        "rag": {
+          "appels": 6,
+          "erreurs": 0,
+          "embeddings_p95_ms": 75.9
+        },
+        "metriques": {
+          "kv_max": 0.908,
+          "attente_max": 5.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.104,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9082792207792207,
+              "attente_max": 5.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 280.0
+      },
+      {
+        "requetes": 22,
+        "ok": 22,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 152.03,
+        "ttft_p95_s": 199.056,
+        "tpot_p95_ms": 878.5,
+        "vitesse_p50": 1.2,
+        "vitesse_p95": 1.1,
+        "itl_p99_ms": 5817.9,
+        "e2e_p95_s": 606.358,
+        "tokens_entree_moy": 55262,
+        "tokens_sortie": 11264,
+        "debit_sortie": 18.8,
+        "surcout_p95_ms": 2.7,
+        "ttft_chaud_p95_s": 199.056,
+        "par_role": {
+          "code-agent": {
+            "requetes": 22,
+            "ok": 22,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 152.03,
+            "ttft_p95_s": 199.056,
+            "tpot_p95_ms": 878.5,
+            "vitesse_p50": 1.2,
+            "vitesse_p95": 1.1,
+            "itl_p99_ms": 5817.9,
+            "e2e_p95_s": 606.358,
+            "tokens_entree_moy": 55262,
+            "tokens_sortie": 11264,
+            "debit_sortie": 18.8,
+            "surcout_p95_ms": 2.7
+          }
+        },
+        "rag": {
+          "appels": 5,
+          "erreurs": 0,
+          "embeddings_p95_ms": 62.7
+        },
+        "metriques": {
+          "kv_max": 0.955,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.098,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9545454545454546,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 290.0
+      },
+      {
+        "requetes": 27,
+        "ok": 27,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 2.019,
+        "ttft_p95_s": 181.676,
+        "tpot_p95_ms": 799.8,
+        "vitesse_p50": 20.8,
+        "vitesse_p95": 1.3,
+        "itl_p99_ms": 4847.9,
+        "e2e_p95_s": 579.436,
+        "tokens_entree_moy": 45822,
+        "tokens_sortie": 13824,
+        "debit_sortie": 23.0,
+        "surcout_p95_ms": 2.9,
+        "ttft_chaud_p95_s": 182.573,
+        "par_role": {
+          "code-agent": {
+            "requetes": 27,
+            "ok": 27,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 2.019,
+            "ttft_p95_s": 181.676,
+            "tpot_p95_ms": 799.8,
+            "vitesse_p50": 20.8,
+            "vitesse_p95": 1.3,
+            "itl_p99_ms": 4847.9,
+            "e2e_p95_s": 579.436,
+            "tokens_entree_moy": 45822,
+            "tokens_sortie": 13824,
+            "debit_sortie": 23.0,
+            "surcout_p95_ms": 2.9
+          }
+        },
+        "rag": {
+          "appels": 5,
+          "erreurs": 0,
+          "embeddings_p95_ms": 74.5
+        },
+        "metriques": {
+          "kv_max": 0.905,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.68,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9050324675324676,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 19,
+        "debut_min": 300.0
+      },
+      {
+        "requetes": 36,
+        "ok": 17,
+        "taux_erreur": 0.5278,
+        "erreurs": {
+          "0": 5,
+          "200 délai dépassé": 14
+        },
+        "exemples_erreurs": [
+          "TimeoutError: timed out"
+        ],
+        "ttft_p50_s": 2.145,
+        "ttft_p95_s": 43.955,
+        "tpot_p95_ms": 243.5,
+        "vitesse_p50": 20.6,
+        "vitesse_p95": 4.1,
+        "itl_p99_ms": 1929.2,
+        "e2e_p95_s": 126.754,
+        "tokens_entree_moy": 56355,
+        "tokens_sortie": 8704,
+        "debit_sortie": 14.5,
+        "surcout_p95_ms": 3.7,
+        "ttft_chaud_p95_s": 44.862,
+        "par_role": {
+          "code-agent": {
+            "requetes": 36,
+            "ok": 17,
+            "taux_erreur": 0.5278,
+            "erreurs": {
+              "0": 5,
+              "200 délai dépassé": 14
+            },
+            "exemples_erreurs": [
+              "TimeoutError: timed out"
+            ],
+            "ttft_p50_s": 2.145,
+            "ttft_p95_s": 43.955,
+            "tpot_p95_ms": 243.5,
+            "vitesse_p50": 20.6,
+            "vitesse_p95": 4.1,
+            "itl_p99_ms": 1929.2,
+            "e2e_p95_s": 126.754,
+            "tokens_entree_moy": 56355,
+            "tokens_sortie": 8704,
+            "debit_sortie": 14.5,
+            "surcout_p95_ms": 3.7
+          }
+        },
+        "rag": {
+          "appels": 7,
+          "erreurs": 0,
+          "embeddings_p95_ms": 176.1
+        },
+        "metriques": {
+          "kv_max": 0.838,
+          "attente_max": 12.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.584,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.838474025974026,
+              "attente_max": 12.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 310.0
+      },
+      {
+        "requetes": 27,
+        "ok": 27,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 86.365,
+        "ttft_p95_s": 284.255,
+        "tpot_p95_ms": 749.8,
+        "vitesse_p50": 1.6,
+        "vitesse_p95": 1.3,
+        "itl_p99_ms": 5601.1,
+        "e2e_p95_s": 604.79,
+        "tokens_entree_moy": 52642,
+        "tokens_sortie": 13824,
+        "debit_sortie": 23.0,
+        "surcout_p95_ms": 3.2,
+        "ttft_chaud_p95_s": 284.908,
+        "par_role": {
+          "code-agent": {
+            "requetes": 27,
+            "ok": 27,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 86.365,
+            "ttft_p95_s": 284.255,
+            "tpot_p95_ms": 749.8,
+            "vitesse_p50": 1.6,
+            "vitesse_p95": 1.3,
+            "itl_p99_ms": 5601.1,
+            "e2e_p95_s": 604.79,
+            "tokens_entree_moy": 52642,
+            "tokens_sortie": 13824,
+            "debit_sortie": 23.0,
+            "surcout_p95_ms": 3.2
+          }
+        },
+        "rag": {
+          "appels": 5,
+          "erreurs": 0,
+          "embeddings_p95_ms": 80.7
+        },
+        "metriques": {
+          "kv_max": 0.895,
+          "attente_max": 8.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.106,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8952922077922078,
+              "attente_max": 8.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 18,
+        "debut_min": 320.0
+      },
+      {
+        "requetes": 20,
+        "ok": 20,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 139.103,
+        "ttft_p95_s": 185.419,
+        "tpot_p95_ms": 800.5,
+        "vitesse_p50": 1.4,
+        "vitesse_p95": 1.2,
+        "itl_p99_ms": 5857.5,
+        "e2e_p95_s": 552.79,
+        "tokens_entree_moy": 53658,
+        "tokens_sortie": 10240,
+        "debit_sortie": 17.1,
+        "surcout_p95_ms": 3.4,
+        "ttft_chaud_p95_s": 185.508,
+        "par_role": {
+          "code-agent": {
+            "requetes": 20,
+            "ok": 20,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 139.103,
+            "ttft_p95_s": 185.419,
+            "tpot_p95_ms": 800.5,
+            "vitesse_p50": 1.4,
+            "vitesse_p95": 1.2,
+            "itl_p99_ms": 5857.5,
+            "e2e_p95_s": 552.79,
+            "tokens_entree_moy": 53658,
+            "tokens_sortie": 10240,
+            "debit_sortie": 17.1,
+            "surcout_p95_ms": 3.4
+          }
+        },
+        "rag": {
+          "appels": 5,
+          "erreurs": 0,
+          "embeddings_p95_ms": 78.0
+        },
+        "metriques": {
+          "kv_max": 0.958,
+          "attente_max": 8.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.105,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9577922077922078,
+              "attente_max": 8.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 330.0
+      },
+      {
+        "requetes": 20,
+        "ok": 20,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 184.194,
+        "ttft_p95_s": 231.936,
+        "tpot_p95_ms": 862.3,
+        "vitesse_p50": 1.2,
+        "vitesse_p95": 1.2,
+        "itl_p99_ms": 5870.3,
+        "e2e_p95_s": 648.197,
+        "tokens_entree_moy": 54299,
+        "tokens_sortie": 10240,
+        "debit_sortie": 17.1,
+        "surcout_p95_ms": 2.9,
+        "ttft_chaud_p95_s": 231.936,
+        "par_role": {
+          "code-agent": {
+            "requetes": 20,
+            "ok": 20,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 184.194,
+            "ttft_p95_s": 231.936,
+            "tpot_p95_ms": 862.3,
+            "vitesse_p50": 1.2,
+            "vitesse_p95": 1.2,
+            "itl_p99_ms": 5870.3,
+            "e2e_p95_s": 648.197,
+            "tokens_entree_moy": 54299,
+            "tokens_sortie": 10240,
+            "debit_sortie": 17.1,
+            "surcout_p95_ms": 2.9
+          }
+        },
+        "rag": {
+          "appels": 3,
+          "erreurs": 0,
+          "embeddings_p95_ms": 86.1
+        },
+        "metriques": {
+          "kv_max": 0.968,
+          "attente_max": 7.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.097,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9675324675324676,
+              "attente_max": 7.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 340.0
+      },
+      {
+        "requetes": 21,
+        "ok": 21,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 158.82,
+        "ttft_p95_s": 251.925,
+        "tpot_p95_ms": 884.8,
+        "vitesse_p50": 1.2,
+        "vitesse_p95": 1.1,
+        "itl_p99_ms": 6040.3,
+        "e2e_p95_s": 633.446,
+        "tokens_entree_moy": 55049,
+        "tokens_sortie": 10752,
+        "debit_sortie": 17.9,
+        "surcout_p95_ms": 2.9,
+        "ttft_chaud_p95_s": 252.138,
+        "par_role": {
+          "code-agent": {
+            "requetes": 21,
+            "ok": 21,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 158.82,
+            "ttft_p95_s": 251.925,
+            "tpot_p95_ms": 884.8,
+            "vitesse_p50": 1.2,
+            "vitesse_p95": 1.1,
+            "itl_p99_ms": 6040.3,
+            "e2e_p95_s": 633.446,
+            "tokens_entree_moy": 55049,
+            "tokens_sortie": 10752,
+            "debit_sortie": 17.9,
+            "surcout_p95_ms": 2.9
+          }
+        },
+        "rag": {
+          "appels": 6,
+          "erreurs": 0,
+          "embeddings_p95_ms": 61.4
+        },
+        "metriques": {
+          "kv_max": 0.998,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.093,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9983766233766234,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 350.0
+      },
+      {
+        "requetes": 17,
+        "ok": 17,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 2.643,
+        "ttft_p95_s": 145.399,
+        "tpot_p95_ms": 856.5,
+        "vitesse_p50": 23.2,
+        "vitesse_p95": 1.2,
+        "itl_p99_ms": 5255.3,
+        "e2e_p95_s": 581.647,
+        "tokens_entree_moy": 55386,
+        "tokens_sortie": 8704,
+        "debit_sortie": 14.5,
+        "surcout_p95_ms": 2.2,
+        "ttft_chaud_p95_s": 145.399,
+        "par_role": {
+          "code-agent": {
+            "requetes": 17,
+            "ok": 17,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 2.643,
+            "ttft_p95_s": 145.399,
+            "tpot_p95_ms": 856.5,
+            "vitesse_p50": 23.2,
+            "vitesse_p95": 1.2,
+            "itl_p99_ms": 5255.3,
+            "e2e_p95_s": 581.647,
+            "tokens_entree_moy": 55386,
+            "tokens_sortie": 8704,
+            "debit_sortie": 14.5,
+            "surcout_p95_ms": 2.2
+          }
+        },
+        "rag": {
+          "appels": 1,
+          "erreurs": 0,
+          "embeddings_p95_ms": 31.6
+        },
+        "metriques": {
+          "kv_max": 0.985,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.698,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.984577922077922,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 360.0
+      },
+      {
+        "requetes": 32,
+        "ok": 12,
+        "taux_erreur": 0.625,
+        "erreurs": {
+          "0": 5,
+          "200 délai dépassé": 15
+        },
+        "exemples_erreurs": [
+          "TimeoutError: timed out"
+        ],
+        "ttft_p50_s": 2.423,
+        "ttft_p95_s": 17.645,
+        "tpot_p95_ms": 43.1,
+        "vitesse_p50": 24.0,
+        "vitesse_p95": 23.2,
+        "itl_p99_ms": 44.7,
+        "e2e_p95_s": 39.204,
+        "tokens_entree_moy": 40283,
+        "tokens_sortie": 6144,
+        "debit_sortie": 10.2,
+        "surcout_p95_ms": 2.6,
+        "ttft_chaud_p95_s": 18.058,
+        "par_role": {
+          "code-agent": {
+            "requetes": 32,
+            "ok": 12,
+            "taux_erreur": 0.625,
+            "erreurs": {
+              "0": 5,
+              "200 délai dépassé": 15
+            },
+            "exemples_erreurs": [
+              "TimeoutError: timed out"
+            ],
+            "ttft_p50_s": 2.423,
+            "ttft_p95_s": 17.645,
+            "tpot_p95_ms": 43.1,
+            "vitesse_p50": 24.0,
+            "vitesse_p95": 23.2,
+            "itl_p99_ms": 44.7,
+            "e2e_p95_s": 39.204,
+            "tokens_entree_moy": 40283,
+            "tokens_sortie": 6144,
+            "debit_sortie": 10.2,
+            "surcout_p95_ms": 2.6
+          }
+        },
+        "rag": {
+          "appels": 9,
+          "erreurs": 0,
+          "embeddings_p95_ms": 345.6
+        },
+        "metriques": {
+          "kv_max": 0.67,
+          "attente_max": 15.0,
+          "en_cours_max": 14.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.439,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.6696428571428572,
+              "attente_max": 15.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 370.0
+      },
+      {
+        "requetes": 22,
+        "ok": 22,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 123.926,
+        "ttft_p95_s": 364.942,
+        "tpot_p95_ms": 685.8,
+        "vitesse_p50": 1.6,
+        "vitesse_p95": 1.5,
+        "itl_p99_ms": 5564.3,
+        "e2e_p95_s": 711.607,
+        "tokens_entree_moy": 49340,
+        "tokens_sortie": 11264,
+        "debit_sortie": 18.8,
+        "surcout_p95_ms": 2.4,
+        "ttft_chaud_p95_s": 367.194,
+        "par_role": {
+          "code-agent": {
+            "requetes": 22,
+            "ok": 22,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 123.926,
+            "ttft_p95_s": 364.942,
+            "tpot_p95_ms": 685.8,
+            "vitesse_p50": 1.6,
+            "vitesse_p95": 1.5,
+            "itl_p99_ms": 5564.3,
+            "e2e_p95_s": 711.607,
+            "tokens_entree_moy": 49340,
+            "tokens_sortie": 11264,
+            "debit_sortie": 18.8,
+            "surcout_p95_ms": 2.4
+          }
+        },
+        "rag": {
+          "appels": 8,
+          "erreurs": 0,
+          "embeddings_p95_ms": 79.0
+        },
+        "metriques": {
+          "kv_max": 0.808,
+          "attente_max": 9.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.107,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8076298701298701,
+              "attente_max": 9.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 380.0
+      },
+      {
+        "requetes": 24,
+        "ok": 24,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 187.423,
+        "ttft_p95_s": 228.132,
+        "tpot_p95_ms": 757.1,
+        "vitesse_p50": 1.5,
+        "vitesse_p95": 1.3,
+        "itl_p99_ms": 5869.0,
+        "e2e_p95_s": 609.433,
+        "tokens_entree_moy": 52018,
+        "tokens_sortie": 12288,
+        "debit_sortie": 20.5,
+        "surcout_p95_ms": 3.3,
+        "ttft_chaud_p95_s": 228.132,
+        "par_role": {
+          "code-agent": {
+            "requetes": 24,
+            "ok": 24,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 187.423,
+            "ttft_p95_s": 228.132,
+            "tpot_p95_ms": 757.1,
+            "vitesse_p50": 1.5,
+            "vitesse_p95": 1.3,
+            "itl_p99_ms": 5869.0,
+            "e2e_p95_s": 609.433,
+            "tokens_entree_moy": 52018,
+            "tokens_sortie": 12288,
+            "debit_sortie": 20.5,
+            "surcout_p95_ms": 3.3
+          }
+        },
+        "rag": {
+          "appels": 5,
+          "erreurs": 0,
+          "embeddings_p95_ms": 82.0
+        },
+        "metriques": {
+          "kv_max": 0.916,
+          "attente_max": 8.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.108,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9155844155844156,
+              "attente_max": 8.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 390.0
+      },
+      {
+        "requetes": 22,
+        "ok": 22,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 157.326,
+        "ttft_p95_s": 213.177,
+        "tpot_p95_ms": 804.0,
+        "vitesse_p50": 1.4,
+        "vitesse_p95": 1.2,
+        "itl_p99_ms": 5744.3,
+        "e2e_p95_s": 601.678,
+        "tokens_entree_moy": 53827,
+        "tokens_sortie": 11264,
+        "debit_sortie": 18.8,
+        "surcout_p95_ms": 3.1,
+        "ttft_chaud_p95_s": 213.338,
+        "par_role": {
+          "code-agent": {
+            "requetes": 22,
+            "ok": 22,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 157.326,
+            "ttft_p95_s": 213.177,
+            "tpot_p95_ms": 804.0,
+            "vitesse_p50": 1.4,
+            "vitesse_p95": 1.2,
+            "itl_p99_ms": 5744.3,
+            "e2e_p95_s": 601.678,
+            "tokens_entree_moy": 53827,
+            "tokens_sortie": 11264,
+            "debit_sortie": 18.8,
+            "surcout_p95_ms": 3.1
+          }
+        },
+        "rag": {
+          "appels": 8,
+          "erreurs": 0,
+          "embeddings_p95_ms": 64.1
+        },
+        "metriques": {
+          "kv_max": 0.927,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.103,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.926948051948052,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 400.0
+      },
+      {
+        "requetes": 26,
+        "ok": 26,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 164.83,
+        "ttft_p95_s": 218.077,
+        "tpot_p95_ms": 829.3,
+        "vitesse_p50": 1.3,
+        "vitesse_p95": 1.2,
+        "itl_p99_ms": 5809.9,
+        "e2e_p95_s": 621.118,
+        "tokens_entree_moy": 53832,
+        "tokens_sortie": 13312,
+        "debit_sortie": 22.2,
+        "surcout_p95_ms": 3.5,
+        "ttft_chaud_p95_s": 218.077,
+        "par_role": {
+          "code-agent": {
+            "requetes": 26,
+            "ok": 26,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 164.83,
+            "ttft_p95_s": 218.077,
+            "tpot_p95_ms": 829.3,
+            "vitesse_p50": 1.3,
+            "vitesse_p95": 1.2,
+            "itl_p99_ms": 5809.9,
+            "e2e_p95_s": 621.118,
+            "tokens_entree_moy": 53832,
+            "tokens_sortie": 13312,
+            "debit_sortie": 22.2,
+            "surcout_p95_ms": 3.5
+          }
+        },
+        "rag": {
+          "appels": 4,
+          "erreurs": 0,
+          "embeddings_p95_ms": 68.1
+        },
+        "metriques": {
+          "kv_max": 0.994,
+          "attente_max": 5.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.106,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.9943181818181818,
+              "attente_max": 5.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 19,
+        "debut_min": 410.0
+      },
+      {
+        "requetes": 15,
+        "ok": 15,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 2.35,
+        "ttft_p95_s": 143.383,
+        "tpot_p95_ms": 637.6,
+        "vitesse_p50": 23.3,
+        "vitesse_p95": 1.6,
+        "itl_p99_ms": 4684.8,
+        "e2e_p95_s": 472.81,
+        "tokens_entree_moy": 57807,
+        "tokens_sortie": 7680,
+        "debit_sortie": 12.8,
+        "surcout_p95_ms": 3.3,
+        "ttft_chaud_p95_s": 143.835,
+        "par_role": {
+          "code-agent": {
+            "requetes": 15,
+            "ok": 15,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 2.35,
+            "ttft_p95_s": 143.383,
+            "tpot_p95_ms": 637.6,
+            "vitesse_p50": 23.3,
+            "vitesse_p95": 1.6,
+            "itl_p99_ms": 4684.8,
+            "e2e_p95_s": 472.81,
+            "tokens_entree_moy": 57807,
+            "tokens_sortie": 7680,
+            "debit_sortie": 12.8,
+            "surcout_p95_ms": 3.3
+          }
+        },
+        "rag": {
+          "appels": 1,
+          "erreurs": 0,
+          "embeddings_p95_ms": 32.7
+        },
+        "metriques": {
+          "kv_max": 0.809,
+          "attente_max": 5.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.693,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8092532467532467,
+              "attente_max": 5.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 420.0
+      },
+      {
+        "requetes": 28,
+        "ok": 8,
+        "taux_erreur": 0.7143,
+        "erreurs": {
+          "0": 5,
+          "200 délai dépassé": 15
+        },
+        "exemples_erreurs": [
+          "TimeoutError: timed out"
+        ],
+        "ttft_p50_s": 1.363,
+        "ttft_p95_s": 2.037,
+        "tpot_p95_ms": 43.1,
+        "vitesse_p50": 23.8,
+        "vitesse_p95": 23.2,
+        "itl_p99_ms": 44.7,
+        "e2e_p95_s": 24.019,
+        "tokens_entree_moy": 38536,
+        "tokens_sortie": 4096,
+        "debit_sortie": 6.8,
+        "surcout_p95_ms": 2.8,
+        "ttft_chaud_p95_s": 2.037,
+        "par_role": {
+          "code-agent": {
+            "requetes": 28,
+            "ok": 8,
+            "taux_erreur": 0.7143,
+            "erreurs": {
+              "0": 5,
+              "200 délai dépassé": 15
+            },
+            "exemples_erreurs": [
+              "TimeoutError: timed out"
+            ],
+            "ttft_p50_s": 1.363,
+            "ttft_p95_s": 2.037,
+            "tpot_p95_ms": 43.1,
+            "vitesse_p50": 23.8,
+            "vitesse_p95": 23.2,
+            "itl_p99_ms": 44.7,
+            "e2e_p95_s": 24.019,
+            "tokens_entree_moy": 38536,
+            "tokens_sortie": 4096,
+            "debit_sortie": 6.8,
+            "surcout_p95_ms": 2.8
+          }
+        },
+        "rag": {
+          "appels": 6,
+          "erreurs": 0,
+          "embeddings_p95_ms": 385.6
+        },
+        "metriques": {
+          "kv_max": 0.746,
+          "attente_max": 13.0,
+          "en_cours_max": 15.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.389,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.7459415584415585,
+              "attente_max": 13.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 430.0
+      },
+      {
+        "requetes": 22,
+        "ok": 22,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 139.048,
+        "ttft_p95_s": 340.087,
+        "tpot_p95_ms": 746.9,
+        "vitesse_p50": 1.5,
+        "vitesse_p95": 1.3,
+        "itl_p99_ms": 5901.5,
+        "e2e_p95_s": 701.399,
+        "tokens_entree_moy": 48535,
+        "tokens_sortie": 11264,
+        "debit_sortie": 18.8,
+        "surcout_p95_ms": 3.0,
+        "ttft_chaud_p95_s": 340.087,
+        "par_role": {
+          "code-agent": {
+            "requetes": 22,
+            "ok": 22,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 139.048,
+            "ttft_p95_s": 340.087,
+            "tpot_p95_ms": 746.9,
+            "vitesse_p50": 1.5,
+            "vitesse_p95": 1.3,
+            "itl_p99_ms": 5901.5,
+            "e2e_p95_s": 701.399,
+            "tokens_entree_moy": 48535,
+            "tokens_sortie": 11264,
+            "debit_sortie": 18.8,
+            "surcout_p95_ms": 3.0
+          }
+        },
+        "rag": {
+          "appels": 3,
+          "erreurs": 0,
+          "embeddings_p95_ms": 77.9
+        },
+        "metriques": {
+          "kv_max": 0.842,
+          "attente_max": 7.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.108,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8417207792207793,
+              "attente_max": 7.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 20,
+        "debut_min": 440.0
+      },
+      {
+        "requetes": 27,
+        "ok": 27,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 146.989,
+        "ttft_p95_s": 193.647,
+        "tpot_p95_ms": 731.6,
+        "vitesse_p50": 1.6,
+        "vitesse_p95": 1.4,
+        "itl_p99_ms": 5844.3,
+        "e2e_p95_s": 530.083,
+        "tokens_entree_moy": 52683,
+        "tokens_sortie": 13824,
+        "debit_sortie": 23.0,
+        "surcout_p95_ms": 3.4,
+        "ttft_chaud_p95_s": 193.647,
+        "par_role": {
+          "code-agent": {
+            "requetes": 27,
+            "ok": 27,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 146.989,
+            "ttft_p95_s": 193.647,
+            "tpot_p95_ms": 731.6,
+            "vitesse_p50": 1.6,
+            "vitesse_p95": 1.4,
+            "itl_p99_ms": 5844.3,
+            "e2e_p95_s": 530.083,
+            "tokens_entree_moy": 52683,
+            "tokens_sortie": 13824,
+            "debit_sortie": 23.0,
+            "surcout_p95_ms": 3.4
+          }
+        },
+        "rag": {
+          "appels": 5,
+          "erreurs": 0,
+          "embeddings_p95_ms": 111.9
+        },
+        "metriques": {
+          "kv_max": 0.871,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.123,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.8709415584415584,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 450.0
+      },
+      {
+        "requetes": 30,
+        "ok": 30,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 119.235,
+        "ttft_p95_s": 153.029,
+        "tpot_p95_ms": 685.8,
+        "vitesse_p50": 1.7,
+        "vitesse_p95": 1.5,
+        "itl_p99_ms": 5580.4,
+        "e2e_p95_s": 466.279,
+        "tokens_entree_moy": 42738,
+        "tokens_sortie": 15360,
+        "debit_sortie": 25.6,
+        "surcout_p95_ms": 2.6,
+        "ttft_chaud_p95_s": 153.308,
+        "par_role": {
+          "code-agent": {
+            "requetes": 30,
+            "ok": 30,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 119.235,
+            "ttft_p95_s": 153.029,
+            "tpot_p95_ms": 685.8,
+            "vitesse_p50": 1.7,
+            "vitesse_p95": 1.5,
+            "itl_p99_ms": 5580.4,
+            "e2e_p95_s": 466.279,
+            "tokens_entree_moy": 42738,
+            "tokens_sortie": 15360,
+            "debit_sortie": 25.6,
+            "surcout_p95_ms": 2.6
+          }
+        },
+        "rag": {
+          "appels": 8,
+          "erreurs": 0,
+          "embeddings_p95_ms": 60.0
+        },
+        "metriques": {
+          "kv_max": 0.765,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.134,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.7646103896103896,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 21,
+        "debut_min": 460.0
+      },
+      {
+        "requetes": 31,
+        "ok": 31,
+        "taux_erreur": 0.0,
+        "erreurs": {},
+        "exemples_erreurs": [],
+        "ttft_p50_s": 97.482,
+        "ttft_p95_s": 163.536,
+        "tpot_p95_ms": 612.0,
+        "vitesse_p50": 1.9,
+        "vitesse_p95": 1.6,
+        "itl_p99_ms": 5101.0,
+        "e2e_p95_s": 435.433,
+        "tokens_entree_moy": 44437,
+        "tokens_sortie": 15872,
+        "debit_sortie": 26.5,
+        "surcout_p95_ms": 2.8,
+        "ttft_chaud_p95_s": 164.242,
+        "par_role": {
+          "code-agent": {
+            "requetes": 31,
+            "ok": 31,
+            "taux_erreur": 0.0,
+            "erreurs": {},
+            "exemples_erreurs": [],
+            "ttft_p50_s": 97.482,
+            "ttft_p95_s": 163.536,
+            "tpot_p95_ms": 612.0,
+            "vitesse_p50": 1.9,
+            "vitesse_p95": 1.6,
+            "itl_p99_ms": 5101.0,
+            "e2e_p95_s": 435.433,
+            "tokens_entree_moy": 44437,
+            "tokens_sortie": 15872,
+            "debit_sortie": 26.5,
+            "surcout_p95_ms": 2.8
+          }
+        },
+        "rag": {
+          "appels": 8,
+          "erreurs": 0,
+          "embeddings_p95_ms": 58.8
+        },
+        "metriques": {
+          "kv_max": 0.767,
+          "attente_max": 6.0,
+          "en_cours_max": 16.0,
+          "preemptions": 0.0,
+          "taux_cache_prefixe": 0.122,
+          "acceptation_speculative": null,
+          "par_serveur": {
+            "http://127.0.0.1:8000/metrics": {
+              "kv_max": 0.7670454545454546,
+              "attente_max": 6.0
+            }
+          },
+          "injoignables": []
+        },
+        "en_cours_fin": 19,
+        "debut_min": 470.0
+      }
+    ],
+    "derive_max": 2.526,
+    "global": {
+      "requetes": 1393,
+      "ok": 1255,
+      "taux_erreur": 0.0991,
+      "erreurs": {
+        "0": 34,
+        "200 délai dépassé": 104
+      },
+      "exemples_erreurs": [
+        "TimeoutError: timed out"
+      ],
+      "ttft_p50_s": 97.382,
+      "ttft_p95_s": 229.384,
+      "tpot_p95_ms": 807.1,
+      "vitesse_p50": 1.8,
+      "vitesse_p95": 1.2,
+      "itl_p99_ms": 5436.1,
+      "e2e_p95_s": 607.179,
+      "tokens_entree_moy": 47717,
+      "tokens_sortie": 641557,
+      "debit_sortie": 22.3,
+      "surcout_p95_ms": 3.4
+    }
+  }
+}

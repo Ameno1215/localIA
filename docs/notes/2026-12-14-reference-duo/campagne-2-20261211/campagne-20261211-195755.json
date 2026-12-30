@@ -1,0 +1,71 @@
+{
+  "profil": "spark",
+  "rapide": false,
+  "protocole": "reference",
+  "duree_s": 14306,
+  "sonde_demarrage": {
+    "reglages": {
+      "longueur": 32000,
+      "duree_s": 180,
+      "max_tokens": 512,
+      "vitesse_min": 28.0,
+      "role": "code-agent"
+    },
+    "essais": [
+      {
+        "vitesse": 28.1,
+        "vitesse_p95": 28.1,
+        "ttft_p50_s": 0.892,
+        "itl_p99_ms": 46.0,
+        "requetes_chaudes": 8,
+        "rapide": true
+      }
+    ],
+    "relances": 0,
+    "rapide": true
+  },
+  "phases": [
+    {
+      "phase": 0,
+      "nom": "réseau",
+      "etat": "ok",
+      "duree_s": 532,
+      "note": "pile arrêtée pendant la mesure"
+    },
+    {
+      "phase": "S",
+      "nom": "sonde",
+      "etat": "ok",
+      "duree_s": 182,
+      "note": "28.1 tok/s ≥ 28.0"
+    },
+    {
+      "phase": 1,
+      "nom": "capacité",
+      "etat": "ok",
+      "duree_s": 9477,
+      "note": ""
+    },
+    {
+      "phase": 2,
+      "nom": "charge",
+      "etat": "ok",
+      "duree_s": 3724,
+      "note": ""
+    },
+    {
+      "phase": 3,
+      "nom": "RAG",
+      "etat": "ok",
+      "duree_s": 229,
+      "note": ""
+    },
+    {
+      "phase": 6,
+      "nom": "limites",
+      "etat": "ok",
+      "duree_s": 163,
+      "note": ""
+    }
+  ]
+}

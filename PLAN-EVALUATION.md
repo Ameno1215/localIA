@@ -1,505 +1,505 @@
-# Plan d'évaluation des modèles par cas d'usage
+# Model evaluation plan by use case
 
-But : savoir, **pour chaque usage de l'équipe** (OS de carte à puce, embarqué C), quel profil vLLM répond le mieux, à quel coût
-(latence, mémoire, utilisateurs simultanés), et suivre l'évolution dans le temps. Tout tourne **en local** : le code et les
-documents internes ne sortent jamais du Spark, y compris pour la notation (pas de juge dans le cloud).
+Goal: know, **for each use of the team** (smart card OS, embedded C), which vLLM profile answers best, at what cost
+(latency, memory, simultaneous users), and follow the evolution over time. Everything runs **locally**: code and
+internal documents never leave the Spark, including for scoring (no judge in the cloud).
 
-Deux volets :
+Two parts:
 
-- **Volet 1, benchmarks publics** (§ 2, **implémenté** : `scripts/bench-public.py`) : jeux reconnus et automatiques, sans rien
-  écrire. On lance, on attend, on compare les modèles et les installations. Premier avis rapide, mais générique.
-- **Volet 2, nos cas d'usage** (§ 3 à 6, à construire) : OS de carte à puce, normes, C embarqué, exigences, notre RAG. C'est
-  lui qui décide, mais il demande des jeux tirés de notre code et de nos documents.
+- **Part 1, public benchmarks** (§ 2, **implemented**: `scripts/bench-public.py`): recognized, automatic sets, with nothing
+  to write. We launch, wait, compare the models and the installations. A quick first opinion, but a generic one.
+- **Part 2, our use cases** (§ 3 to 6, to be built): smart card OS, standards, embedded C, requirements, our RAG. It is
+  the one that decides, but it requires sets drawn from our code and our documents.
 
-Le § 7 liste les décisions à prendre, le § 8 l'ordre de mise en place.
+§ 7 lists the decisions to take, § 8 the order of implementation.
 
-## 1. Point de départ
+## 1. Starting point
 
-Ce qui existe déjà sur `spark-duo` :
+What already exists on `spark-duo`:
 
-| Élément | Ce qu'il fait | Limite pour la comparaison |
+| Element | What it does | Limit for comparison |
 |---|---|---|
-| `scripts/evaluer.py` | Jeux `normes` (vrai RAG + faits attendus en regex + source citée), `outils` (appel d'outil ou non), `code` (pytest dans un conteneur sans réseau), `charge` (même prompt à 1/4/8 en parallèle) | 6 + 4 + 4 cas d'exemple : aucune différence entre modèles n'est significative. Code en Python seulement. Température 0 imposée. |
-| `scripts/rapport-modeles.py` | Une ligne par profil : trafic réel LiteLLM, pouces Open WebUI, journal RAG, Prometheus, dernière évaluation | Ne garde que **le dernier** `.resume.json` d'`evaluer.py` par profil : une seconde évaluation écrase la première dans le rapport. (Les benchmarks publics du volet 1, eux, sont moyennés.) |
-| `scripts/bench-public.py` (cette PR) | Volet 1 : benchmarks publics, préréglages rapide et complet, résultats par profil et installation | Générique : ne dit rien de notre domaine. |
-| `WS_DIR/logs/profils.jsonl` | Quel profil était actif quand | — |
-| `WS_DIR/logs/rag/rag-*.jsonl` | Chaque recherche : candidats, scores vecteur et rerank, retenus, durées | La configuration RAG (version d'index, modèle d'embedding, reranker, taille des morceaux, top-k) n'est pas notée dans les résultats d'évaluation. |
-| Prometheus | TTFT, latence, file d'attente, jetons générés, puissance GPU | Cache KV, préemptions et cache de préfixe pas encore exploités dans le rapport. |
-| Issue #12 | `evals/normes.jsonl` ne contient que des questions d'exemple | Bloquant pour tout le reste : il faut des questions de référence réelles. |
+| `scripts/evaluer.py` | Sets `normes` (real RAG + expected facts as regex + cited source), `outils` (tool call or not), `code` (pytest in a container without network), `charge` (same prompt at 1/4/8 in parallel) | 6 + 4 + 4 sample cases: no difference between models is significant. Python code only. Temperature 0 imposed. |
+| `scripts/rapport-modeles.py` | One row per profile: real LiteLLM traffic, Open WebUI thumbs, RAG log, Prometheus, latest evaluation | Only keeps **the latest** `.resume.json` of `evaluer.py` per profile: a second evaluation overwrites the first in the report. (The part 1 public benchmarks, on the other hand, are averaged.) |
+| `scripts/bench-public.py` (this PR) | Part 1: public benchmarks, quick and full presets, results per profile and installation | Generic: says nothing about our domain. |
+| `WS_DIR/logs/profils.jsonl` | Which profile was active when | — |
+| `WS_DIR/logs/rag/rag-*.jsonl` | Each search: candidates, vector and rerank scores, kept ones, durations | The RAG configuration (index version, embedding model, reranker, chunk size, top-k) is not recorded in the evaluation results. |
+| Prometheus | TTFT, latency, queue, generated tokens, GPU power | KV cache, preemptions and prefix cache not yet used in the report. |
+| Issue #12 | `evals/normes.jsonl` only contains sample questions | Blocking for everything else: real reference questions are needed. |
 
-Principe retenu : **étendre `evaluer.py` plutôt que d'adopter un gros framework**, et n'utiliser les outils externes que là où
-ils apportent quelque chose qu'on ne refera pas mieux (benchmarks publics, tests de charge, RAG).
+Principle kept: **extend `evaluer.py` rather than adopt a big framework**, and only use external tools where
+they bring something we would not do better ourselves (public benchmarks, load tests, RAG).
 
-## 2. Volet 1 : benchmarks publics (implémenté)
+## 2. Part 1: public benchmarks (implemented)
 
-But : un premier avis **sans rien écrire ni rien exposer**, en ne payant que le temps de calcul. Il compare les profils et
-les installations (simple ou duo, quantification, options vLLM, raisonnement activé ou non, reranker local ou déporté) sur
-des jeux publics reconnus. Il ne dit pas quel modèle connaît le mieux nos normes ou notre code : c'est le volet 2.
+Goal: a first opinion **without writing or exposing anything**, paying only for compute time. It compares profiles and
+installations (single or duo, quantization, vLLM options, reasoning on or off, local or remote reranker) on
+recognized public sets. It does not say which model knows our standards or our code best: that is part 2.
 
-### 2.1 Ce qui tourne
+### 2.1 What runs
 
-| Famille | Benchmark | Ce qu'il dit | Notation |
+| Family | Benchmark | What it says | Scoring |
 |---|---|---|---|
-| connaissances | MMLU-Pro (ingénierie, informatique ; tout en complet), GPQA Diamond | Raisonnement technique général | Lettre extraite, exacte |
-| consignes | IFEval | Respect des consignes de forme (longueur, format, mots imposés) | Vérifications automatiques |
-| code | HumanEval+ et MBPP+ (EvalPlus), HumanEval C++ (MultiPL-E) | Écrire une fonction correcte | Tests exécutés, conteneur sans réseau |
-| agent | Aider polyglot (C++ seul en rapide ; C++, Python, Go, Rust, Java, JS en complet) | Modifier des fichiers, corriger après l'échec des tests | Tests de l'exercice, 2 essais |
-| contexte | RULER (aiguilles, suivi de variables ; 8 k à 128 k), LongBench v2 (complet) | La qualité tient-elle quand le contexte grandit | Exacte / choix multiple |
-| rag | BEIR : SciFact (rapide), + NFCorpus, FiQA (complet) | Les embeddings et le reranker de mcp-docs remontent-ils les bons passages | nDCG@10, rappel, MRR, avant et après rerank |
-| charge | `vllm bench serve` : requêtes « chat » (1 k → 500 jetons) et « agent » (32 k → 800) | Latence et débit selon le nombre d'utilisateurs | TTFT, temps par jeton, goodput, cache KV, préemptions |
+| connaissances (knowledge) | MMLU-Pro (engineering, computer science; everything in full), GPQA Diamond | General technical reasoning | Extracted letter, exact |
+| consignes (instructions) | IFEval | Compliance with form instructions (length, format, required words) | Automatic checks |
+| code | HumanEval+ and MBPP+ (EvalPlus), HumanEval C++ (MultiPL-E) | Writing a correct function | Tests executed, container without network |
+| agent | Aider polyglot (C++ only in quick; C++, Python, Go, Rust, Java, JS in full) | Modifying files, fixing after tests fail | The exercise's tests, 2 attempts |
+| contexte (context) | RULER (needles, variable tracking; 8k to 128k), LongBench v2 (full) | Does quality hold as the context grows | Exact / multiple choice |
+| rag | BEIR: SciFact (quick), + NFCorpus, FiQA (full) | Do mcp-docs's embeddings and reranker bring up the right passages | nDCG@10, recall, MRR, before and after rerank |
+| charge (load) | `vllm bench serve`: "chat" requests (1k → 500 tokens) and "agent" (32k → 800) | Latency and throughput by number of users | TTFT, time per token, goodput, KV cache, preemptions |
 
-MultiPL-E n'a **pas de variante C** : le plus proche est C++. Le C embarqué est couvert par le volet 2.
+MultiPL-E has **no C variant**: the closest is C++. Embedded C is covered by part 2.
 
-### 2.2 Préréglages
+### 2.2 Presets
 
-- **`rapide`** (par défaut) : sous-ensembles fixes, toujours les mêmes questions. Compter environ 1 h pour un modèle rapide
-  et jusqu'à 3 h pour un gros modèle qui réfléchit longtemps ; `--sans agent` retire Aider, la famille la plus longue.
-- **`complet`** : jeux entiers (MMLU-Pro limité à 100 questions par matière), RULER jusqu'à 128 k, LongBench v2, trois jeux
-  BEIR, balayage de charge de 1 à 32 utilisateurs. Une nuit.
+- **`rapide`** (quick, default): fixed subsets, always the same questions. Count about 1 h for a fast model
+  and up to 3 h for a large model that reasons for a long time; `--sans agent` removes Aider, the longest family.
+- **`complet`** (full): whole sets (MMLU-Pro limited to 100 questions per subject), RULER up to 128k, LongBench v2, three BEIR
+  sets, load sweep from 1 to 32 users. One night.
 
-Les sous-ensembles sont dans `PRESETS` en tête de `scripts/bench-public.py`. Les modifier rend les anciens résultats
-incomparables : le rapport ne moyenne que des exécutions au préréglage identique.
+The subsets are in `PRESETS` at the top of `scripts/bench-public.py`. Modifying them makes the old results
+incomparable: the report only averages runs with the same preset.
 
-### 2.3 Lancer
+### 2.3 Running
 
 ```bash
-./scripts/bench-public.py preparer               # une fois, avec Internet : images Docker et jeux de données
-./scripts/bench-public.py lancer                 # profil actif, préréglage rapide
-./scripts/bench-public.py lancer --preset complet --note "après passage en duo"
-./scripts/bench-public.py lancer --sans-raisonnement --seulement connaissances,code   # même modèle, sans réflexion
-./scripts/rapport-modeles.py                     # second tableau : benchmarks publics
+./scripts/bench-public.py preparer               # once, with Internet: Docker images and datasets
+./scripts/bench-public.py lancer                 # active profile, quick preset
+./scripts/bench-public.py lancer --preset complet --note "after moving to duo"
+./scripts/bench-public.py lancer --sans-raisonnement --seulement connaissances,code   # same model, without thinking
+./scripts/rapport-modeles.py                     # second table: public benchmarks
 ```
 
-- Le modèle est appelé **directement sur vLLM** (127.0.0.1:8000) : le trafic de banc ne fausse pas les statistiques du
-  trafic réel que LiteLLM enregistre. `--via-litellm` pour mesurer aussi la passerelle.
-- Tout tourne dans des conteneurs (`services/bench-public/`, image Aider construite depuis son dépôt à une version figée).
-  Le code produit par le modèle pour EvalPlus et MultiPL-E est exécuté dans un conteneur **sans réseau**. Aider exécute
-  ses tests dans son propre conteneur, qui a besoin du réseau de l'hôte pour joindre vLLM.
-- Après `preparer`, plus rien n'est téléchargé, sauf pour RULER : lm-eval récupère à chaque génération une liste de textes
-  publics (essais de Paul Graham) sur GitHub.
-- GPQA est soumis à conditions : accepter sur huggingface.co (`Idavidrein/gpqa`) et fournir `HF_TOKEN` à `preparer`.
-  Sans cela, les autres jeux se préparent quand même.
-- Budget de sortie par défaut : 16 384 jetons par réponse, réflexion comprise (`--max-tokens`). Les réponses coupées sont
-  comptées (`tronquees_pct`) : un modèle qui réfléchit trop longtemps est pénalisé, comme en usage réel.
-
-### 2.4 Résultats et comparaison
-
-Chaque exécution écrit `WS_DIR/benchmarks/resultats/<date>_<profil>/` (réponses brutes, détail par famille) et
-`<date>_<profil>.resume.json` avec :
+- The model is called **directly on vLLM** (127.0.0.1:8000): bench traffic does not distort the statistics of the
+  real traffic that LiteLLM records. `--via-litellm` to also measure the gateway.
+- Everything runs in containers (`services/bench-public/`, Aider image built from its repository at a pinned version).
+  The code produced by the model for EvalPlus and MultiPL-E is executed in a container **without network**. Aider runs
+  its tests in its own container, which needs the host's network to reach vLLM.
+- After `preparer`, nothing more is downloaded, except for RULER: lm-eval fetches a list of public texts
+  (Paul Graham essays) from GitHub at each generation.
+- GPQA is conditional: accept on huggingface.co (`Idavidrein/gpqa`) and provide `HF_TOKEN` to `preparer`.
+  Without it, the other sets are still prepared.
+- Default output budget: 16,384 tokens per answer, reasoning included (`--max-tokens`). Cut-off answers are
+  counted (`tronquees_pct`): a model that thinks too long is penalized, as in real use.
+
+### 2.4 Results and comparison
+
+Each run writes `WS_DIR/benchmarks/resultats/<date>_<profile>/` (raw answers, detail per family) and
+`<date>_<profile>.resume.json` with:
 
-- l'**installation** : profil, simple ou duo, image vLLM, contexte, `gpu_util`, nombre de séquences, options vLLM et
-  spéculatives, `.env.vllm`, raisonnement, budget de jetons, configuration RAG vue par mcp-docs (embeddings, reranker,
-  local ou serveur annexe) ; son empreinte (`config`) identifie l'installation ;
-- l'empreinte des jeux du préréglage, le commit, l'hôte, une note libre ;
-- toutes les mesures, sauvegardées après chaque famille (une exécution interrompue garde ce qui est fait).
+- the **installation**: profile, single or duo, vLLM image, context, `gpu_util`, number of sequences, vLLM and
+  speculative options, `.env.vllm`, reasoning, token budget, RAG configuration seen by mcp-docs (embeddings, reranker,
+  local or annex server); its fingerprint (`config`) identifies the installation;
+- the fingerprint of the preset's sets, the commit, the host, a free note;
+- all the measurements, saved after each family (an interrupted run keeps what is done).
 
-`rapport-modeles.py` affiche une colonne par **profil × installation × préréglage**, avec la moyenne de toutes les
-exécutions et, dès qu'il y en a deux, leur écart-type. Un écart entre deux modèles plus petit que cet écart-type n'est
-pas une différence.
-
-### 2.5 Ce que ce volet ne dit pas
+`rapport-modeles.py` shows one column per **profile × installation × preset**, with the average of all
+runs and, as soon as there are two, their standard deviation. A gap between two models smaller than this standard deviation
+is not a difference.
+
+### 2.5 What this part does not say
 
-- Les jeux publics sont en anglais, majoritairement en Python, et certains ont pu être vus à l'entraînement des modèles
-  récents (HumanEval, MMLU). Ils détectent un modèle cassé, mal quantifié ou mal configuré (parser d'outils, raisonnement),
-  et classent grossièrement ; ils ne départagent pas deux bons modèles sur notre métier.
-- La charge est mesurée avec des requêtes synthétiques de taille fixe. Le mélange réel (sessions OpenCode longues plus
-  questions courtes) est au volet 2 (§ 5.1).
-- Non branchés pour l'instant : **SWE-bench Verified** (images Docker x86, des heures de calcul : à envisager sur le
-  serveur annexe s'il est x86), **LiveCodeBench** et **BigCodeBench** (plus durs, utiles si HumanEval+ sature au-dessus
-  de 90 %), **MTEB** (redondant avec BEIR pour notre besoin, sauf jeux en français à ajouter plus tard).
+- Public sets are in English, mostly in Python, and some may have been seen in the training of recent models
+  (HumanEval, MMLU). They detect a broken, badly quantized or badly configured model (tool parser, reasoning),
+  and rank roughly; they do not separate two good models on our business.
+- Load is measured with synthetic requests of fixed size. The real mix (long OpenCode sessions plus
+  short questions) is in part 2 (§ 5.1).
+- Not hooked up for now: **SWE-bench Verified** (x86 Docker images, hours of compute: to consider on the
+  annex server if it is x86), **LiveCodeBench** and **BigCodeBench** (harder, useful if HumanEval+ saturates above
+  90%), **MTEB** (redundant with BEIR for our need, except French sets to add later).
 
-## 3. Volet 2 : règles communes à nos jeux
+## 3. Part 2: common rules for our sets
 
-### 3.1 Données : publiques, synthétiques, internes
+### 3.1 Data: public, synthetic, internal
 
-Chaque cas porte un champ `origine` :
+Each case carries an `origine` (origin) field:
 
-- `public` : tiré d'un benchmark ouvert, versionné dans le dépôt (`evals/`) ou téléchargé une fois dans `WS_DIR/benchmarks/`.
-- `synthetique` : fabriqué automatiquement à partir de matériel interne (bug injecté, incohérence injectée, commentaire retiré).
-  Pas de rédaction humaine, mais **reste confidentiel** puisqu'il contient du code interne.
-- `interne` : écrit ou validé par un ingénieur de l'équipe, sur du vrai code ou de vraies specs.
+- `public`: drawn from an open benchmark, versioned in the repository (`evals/`) or downloaded once into `WS_DIR/benchmarks/`.
+- `synthetique` (synthetic): made automatically from internal material (injected bug, injected inconsistency, removed comment).
+  No human writing, but **stays confidential** since it contains internal code.
+- `interne` (internal): written or validated by an engineer of the team, on real code or real specs.
 
-Tout cas `synthetique` ou `interne` vit dans **`WS_DIR/evals-internes/`**, jamais dans git. `evaluer.py` lit les deux
-dossiers ; le dépôt ne garde que les exemples et le format. Les résultats détaillés (qui contiennent les réponses) restent dans
-`WS_DIR/evals/`, déjà hors dépôt.
+Any `synthetique` or `interne` case lives in **`WS_DIR/evals-internes/`**, never in git. `evaluer.py` reads both
+folders; the repository only keeps the examples and the format. Detailed results (which contain the answers) stay in
+`WS_DIR/evals/`, already outside the repository.
 
-Les benchmarks publics servent de **garde-fou** (le modèle n'est pas cassé, le parser d'outils marche, la quantification n'a
-pas dégradé le raisonnement). Ils ne décident pas : sur les usages qui comptent, seuls nos cas `interne` et `synthetique`
-représentent notre métier (C embarqué, ISO 7816, GlobalPlatform, Java Card, contraintes mémoire).
+Public benchmarks serve as a **safeguard** (the model is not broken, the tool parser works, quantization has not
+degraded reasoning). They do not decide: on the uses that matter, only our `interne` and `synthetique` cases
+represent our business (embedded C, ISO 7816, GlobalPlatform, Java Card, memory constraints).
 
-### 3.2 Taille minimale
+### 3.2 Minimum size
 
-Avec 6 questions, un modèle qui en réussit 5 et un autre 4 ne sont pas distinguables. Pour départager deux modèles proches
-il faut **au moins 50 cas par usage**, idéalement 100. Le rapport affichera un intervalle de confiance (bootstrap à 95 %)
-et signalera les écarts non significatifs.
+With 6 questions, a model that gets 5 right and another 4 cannot be told apart. To separate two close models
+you need **at least 50 cases per use**, ideally 100. The report will show a confidence interval (95% bootstrap)
+and flag non-significant gaps.
 
-### 3.3 Méthodes de notation, de la plus fiable à la moins fiable
+### 3.3 Scoring methods, from most to least reliable
 
-1. **Exécution** : le code compile, les tests passent, la couverture mesurée par gcov augmente. Aucune ambiguïté.
-2. **Correspondance exacte ou structurée** : identifiant d'exigence, numéro de ligne, choix QCM, statut APDU, ensemble de liens.
-   Précision, rappel, F1.
-3. **Faits attendus** (regex ou liste de points clés), comme `normes.jsonl` aujourd'hui.
-4. **LLM juge**, seulement quand rien d'objectif n'existe (qualité d'une explication, d'une doc). Avec précautions (§ 3.4).
-5. **Revue humaine** : pour calibrer le juge et pour trancher entre les deux finalistes.
+1. **Execution**: the code compiles, the tests pass, the coverage measured by gcov increases. No ambiguity.
+2. **Exact or structured match**: requirement identifier, line number, multiple-choice option, APDU status, set of links.
+   Precision, recall, F1.
+3. **Expected facts** (regex or list of key points), like `normes.jsonl` today.
+4. **LLM judge**, only when nothing objective exists (quality of an explanation, of a doc). With precautions (§ 3.4).
+5. **Human review**: to calibrate the judge and to decide between the two finalists.
 
-### 3.4 Utiliser un LLM juge sans se tromper
+### 3.4 Using an LLM judge without being fooled
 
-- Juge = le plus gros modèle local (aujourd'hui Nemotron 3.5 Super 120B), servi **à part** de l'évaluation : on génère d'abord
-  toutes les réponses de tous les profils, puis on charge le juge et on note tout en une passe. Les réponses sont stockées,
-  donc on peut re-noter avec un autre juge sans tout relancer.
-- Grille explicite par cas (liste de points attendus, erreurs éliminatoires), pas une note globale de 1 à 10.
-- Comparaison **par paires à l'aveugle** (A contre B, ordre inversé une seconde fois) plutôt que note absolue ; un gagnant
-  ne compte que si les deux ordres sont d'accord.
-- Un modèle ne se juge pas lui-même : quand le candidat est le juge, on prend le second plus gros d'une autre famille.
-- **Calibration** : 30 à 50 jugements doublés par un humain ; on publie l'accord (kappa de Cohen). Sous 0,6, le juge n'est
-  pas utilisé pour cet usage.
+- Judge = the largest local model (today Nemotron 3.5 Super 120B), served **separately** from the evaluation: we first generate
+  all the answers of all the profiles, then load the judge and score everything in one pass. Answers are stored,
+  so we can rescore with another judge without rerunning everything.
+- Explicit grid per case (list of expected points, disqualifying errors), not a global 1-to-10 score.
+- **Blind pairwise** comparison (A against B, order reversed a second time) rather than an absolute score; a winner
+  only counts if both orders agree.
+- A model does not judge itself: when the candidate is the judge, we take the second largest from another family.
+- **Calibration**: 30 to 50 judgments doubled by a human; we publish the agreement (Cohen's kappa). Below 0.6, the judge is
+  not used for that use case.
 
-### 3.5 Ce qu'on enregistre pour chaque exécution
+### 3.5 What we record for each run
 
-Ajouts au `.resume.json` (et à chaque ligne du `.jsonl`) :
+Additions to the `.resume.json` (and to each line of the `.jsonl`):
 
-- `id_execution`, commit git du dépôt, empreinte des jeux de cas (hash des fichiers), nombre de cas par origine ;
-- profil, mode (simple / duo), image vLLM, longueur de contexte, paramètres d'échantillonnage, raisonnement activé ou non ;
-- configuration RAG : version d'index (déjà calculée par `ingest.py`), modèle d'embedding, reranker et où il tourne
-  (GPU du Spark ou CPU du serveur annexe, PR #15), taille et chevauchement des morceaux, nombre de candidats et top-k ;
-- pour chaque réponse : jetons de raisonnement et de réponse séparés, `finish_reason` (une réponse coupée est un échec à part).
+- `id_execution` (run id), the repository's git commit, fingerprint of the case sets (hash of the files), number of cases per origin;
+- profile, mode (single / duo), vLLM image, context length, sampling parameters, reasoning on or off;
+- RAG configuration: index version (already computed by `ingest.py`), embedding model, reranker and where it runs
+  (Spark GPU or annex server CPU, PR #15), chunk size and overlap, number of candidates and top-k;
+- for each answer: reasoning and answer tokens separately, `finish_reason` (a cut-off answer is a failure of its own kind).
 
-`rapport-modeles.py` agrège **toutes** les exécutions d'un même profil et d'une même configuration (moyenne, écart, nombre
-d'exécutions) au lieu de garder la dernière.
+`rapport-modeles.py` aggregates **all** runs of the same profile and the same configuration (mean, spread, number
+of runs) instead of keeping the latest one.
 
-### 3.6 Échantillonnage
+### 3.6 Sampling
 
-`evaluer.py` force aujourd'hui température 0 et graine 1. Les modèles de raisonnement (Qwen3.x, Nemotron) sont réglés pour
-leurs paramètres recommandés et se dégradent souvent en greedy (boucles, réponses tronquées). Proposition : chaque profil déclare
-ses paramètres recommandés, l'évaluation les utilise, et chaque cas est tiré **3 fois** (pass@1 moyen et pass@3). La
-température 0 reste disponible en option pour les tests de régression rapides. *À décider (§ 7).*
+`evaluer.py` currently forces temperature 0 and seed 1. Reasoning models (Qwen3.x, Nemotron) are tuned for
+their recommended parameters and often degrade in greedy mode (loops, cut-off answers). Proposal: each profile declares
+its recommended parameters, the evaluation uses them, and each case is drawn **3 times** (average pass@1 and pass@3). Temperature 0
+remains available as an option for quick regression tests. *To be decided (§ 7).*
 
-### 3.7 Deux niveaux d'exécution
+### 3.7 Two run levels
 
-- **Rapide** (~15 min) : lancé automatiquement par `modeles.py utiliser`, comme aujourd'hui. Sous-ensemble fixe de chaque jeu
-  (10 cas par usage) + charge à 1/4/8. Sert à détecter une régression.
-- **Complet** (une nuit) : tous les cas, 3 tirages, juge, balayage de charge et de contexte. Lancé à la main ou par
-  minuterie systemd quand le Spark est libre, à la suite de `bench-public.py lancer --preset complet`. Sert à comparer.
+- **Quick** (~15 min): launched automatically by `modeles.py utiliser`, as today. Fixed subset of each set
+  (10 cases per use) + load at 1/4/8. Used to detect a regression.
+- **Full** (one night): all cases, 3 draws, judge, load and context sweep. Launched by hand or by a systemd
+  timer when the Spark is free, following `bench-public.py lancer --preset complet`. Used to compare.
 
-## 4. Volet 2 : cas d'usage
+## 4. Part 2: use cases
 
-Pour chaque usage : ce qu'on mesure, le jeu de données, ce qu'on peut réutiliser, la notation et les métriques.
+For each use: what we measure, the dataset, what can be reused, the scoring and the metrics.
 
-### 4.1 Questions techniques et problèmes d'ingénierie
+### 4.1 Technical questions and engineering problems
 
-**Mesure** : exactitude sur notre domaine (ISO 7816-3/4, ISO 14443, GlobalPlatform, Java Card, EMV, Critères Communs,
-contraintes mémoire et énergie d'une carte), capacité à raisonner sur un problème d'ingénierie, à dire « je ne sais pas ».
+**Measure**: accuracy on our domain (ISO 7816-3/4, ISO 14443, GlobalPlatform, Java Card, EMV, Common Criteria,
+memory and energy constraints of a card), ability to reason about an engineering problem, to say "I don't know".
 
-**Jeu de données**
-- 50 à 100 questions `interne` écrites par l'équipe, en trois types : QCM (notation automatique), réponse courte avec faits
-  attendus (regex, format actuel de `normes.jsonl`), problème ouvert avec grille de points attendus.
-- Sources : questions réellement posées en revue, à un nouvel arrivant, sur le canal d'équipe ; erreurs connues des modèles.
-- 10 % de questions **sans réponse dans nos documents** ou à prémisse fausse : on attend un refus ou une correction.
-- Le jeu `normes` actuel en devient un sous-ensemble (questions qui exigent le RAG).
+**Dataset**
+- 50 to 100 `interne` questions written by the team, in three types: multiple choice (automatic scoring), short answer with expected
+  facts (regex, current `normes.jsonl` format), open problem with a grid of expected points.
+- Sources: questions actually asked in review, by a newcomer, on the team channel; known model errors.
+- 10% of questions **without an answer in our documents** or with a false premise: we expect a refusal or a correction.
+- The current `normes` set becomes a subset of it (questions that require the RAG).
 
-**Volet 1** : MMLU-Pro (ingénierie, informatique) et GPQA Diamond servent de garde-fou de raisonnement général ; rien de
-public ne couvre notre domaine.
+**Part 1**: MMLU-Pro (engineering, computer science) and GPQA Diamond serve as a general reasoning safeguard; nothing
+public covers our domain.
 
-**Notation** : QCM et faits attendus automatiques ; problèmes ouverts au juge avec grille, calibré par un humain.
+**Scoring**: multiple choice and expected facts automatic; open problems by the judge with a grid, calibrated by a human.
 
-**Métriques** : % exact, % de faits couverts, % d'hallucinations (faits interdits, références inventées), % de refus corrects
-sur les questions sans réponse, jetons et durée par réponse.
+**Metrics**: % exact, % of facts covered, % of hallucinations (forbidden facts, invented references), % of correct refusals
+on questions without an answer, tokens and duration per answer.
 
-### 4.2 Écrire du code
+### 4.2 Writing code
 
-**Mesure** : produire du C embarqué correct, qui compile sans avertissement, respecte nos règles (MISRA, pas d'allocation
-dynamique, tailles bornées) et passe des tests.
+**Measure**: producing correct embedded C, that compiles without warnings, respects our rules (MISRA, no dynamic
+allocation, bounded sizes) and passes tests.
 
-**Jeu de données**
-- 30 à 50 tâches `interne` : une fonction à écrire avec sa signature, son contrat (commentaire Doxygen) et des tests unitaires
-  cachés. Matière : fonctions existantes de nos modules (on retire le corps, on garde l'en-tête et les tests), en priorité les
-  utilitaires sans dépendance matérielle (parsing APDU/TLV, BER-TLV, CRC, gestion de buffers, machines à états).
-- Le jeu `code` actuel (Python, dont `analyser_apdu`) reste comme exemple public.
+**Dataset**
+- 30 to 50 `interne` tasks: a function to write with its signature, its contract (Doxygen comment) and hidden unit
+  tests. Material: existing functions of our modules (we remove the body, keep the header and the tests), preferably the
+  utilities with no hardware dependency (APDU/TLV parsing, BER-TLV, CRC, buffer handling, state machines).
+- The current `code` set (Python, including `analyser_apdu`) stays as a public example.
 
-**Volet 1** : HumanEval+ / MBPP+ et MultiPL-E C++ (pas de variante C). Garde-fous seulement : ce n'est ni du C ni de
-l'embarqué. LiveCodeBench pourra s'ajouter si HumanEval+ sature.
+**Part 1**: HumanEval+ / MBPP+ and MultiPL-E C++ (no C variant). Safeguards only: it is neither C nor
+embedded. LiveCodeBench may be added if HumanEval+ saturates.
 
-**Notation** : exécution. Le conteneur de test actuel (`python:3.12-slim`, sans réseau) est complété par une image
-`eval-c` construite une fois, hors ligne : `gcc`/`clang`, Unity ou CppUTest (selon ce que l'équipe utilise), `cppcheck`
-avec l'addon MISRA, `gcovr`. Si le compilateur croisé de l'équipe peut tourner dans un conteneur, on l'ajoute pour vérifier
-la taille du code.
+**Scoring**: execution. The current test container (`python:3.12-slim`, no network) is complemented by an `eval-c`
+image built once, offline: `gcc`/`clang`, Unity or CppUTest (depending on what the team uses), `cppcheck`
+with the MISRA addon, `gcovr`. If the team's cross compiler can run in a container, we add it to check
+code size.
 
-**Métriques** : pass@1 (et pass@3), % qui compile avec `-Wall -Wextra -Werror`, nombre de violations `cppcheck`/MISRA par
-tâche, taille du code et pile (`-fstack-usage`) quand c'est mesurable, jetons et durée.
+**Metrics**: pass@1 (and pass@3), % that compile with `-Wall -Wextra -Werror`, number of `cppcheck`/MISRA violations per
+task, code and stack size (`-fstack-usage`) when measurable, tokens and duration.
 
-### 4.3 Corriger des bugs
+### 4.3 Fixing bugs
 
-**Mesure** : à partir d'un symptôme (test qui échoue, trace, description), trouver et corriger le défaut sans casser le reste.
+**Measure**: from a symptom (failing test, trace, description), find and fix the defect without breaking the rest.
 
-**Jeu de données**
-- **Bugs injectés** (`synthetique`), la méthode principale parce qu'elle donne beaucoup de cas sans effort humain : on prend un
-  module C avec de bons tests, un outil de mutation (Mull pour C/C++, ou un petit mutateur maison : `<` ↔ `<=`, décalage de
-  ±1, condition inversée, `break` retiré, mauvais index de buffer) crée des variantes ; on garde celles qui font échouer au moins
-  un test. Le modèle reçoit le fichier, la sortie du test et doit rendre un correctif.
-- 20 à 30 **vrais bugs historiques** (`interne`) tirés du gestionnaire de tickets et de git : le commit de correction donne
-  la vérité, les tests de non-régression servent de juge. Plus rares mais plus représentatifs (débordements, alignement,
-  endianness, sécurité contre les attaques en faute).
+**Dataset**
+- **Injected bugs** (`synthetique`), the main method because it gives many cases with no human effort: we take a C
+  module with good tests, a mutation tool (Mull for C/C++, or a small in-house mutator: `<` ↔ `<=`, offset of
+  ±1, inverted condition, removed `break`, wrong buffer index) creates variants; we keep those that make at least one
+  test fail. The model receives the file, the test output and must return a fix.
+- 20 to 30 **real historical bugs** (`interne`) taken from the ticket tracker and git: the fix commit gives
+  the truth, the regression tests serve as judge. Rarer but more representative (overflows, alignment,
+  endianness, security against fault attacks).
 
-**Volet 1** : Aider polyglot (corriger des exercices après l'échec des tests, C++ compris). Plus tard : SWE-bench
-Multilingual (dépôts C et C++) et SWE-bench Verified, lourds (images Docker x86, des heures).
+**Part 1**: Aider polyglot (fixing exercises after tests fail, C++ included). Later: SWE-bench
+Multilingual (C and C++ repositories) and SWE-bench Verified, heavy (x86 Docker images, hours).
 
-**Notation** : exécution (le test qui échouait passe, tous les autres aussi). Localisation notée à part : le correctif
-touche-t-il la bonne fonction ?
+**Scoring**: execution (the test that failed passes, and so do all the others). Localization scored separately: does the fix
+touch the right function?
 
-**Métriques** : % corrigés, % de correctifs qui cassent un autre test, % de bonne localisation, taille du diff
-(un correctif minimal est préférable), durée et jetons.
+**Metrics**: % fixed, % of fixes that break another test, % of correct localization, diff size
+(a minimal fix is preferable), duration and tokens.
 
-### 4.4 Expliquer du code
+### 4.4 Explaining code
 
-**Mesure** : expliquer correctement une fonction ou un module (rôle, flux de contrôle, effets de bord, cas limites) sans
-inventer.
+**Measure**: correctly explaining a function or a module (role, control flow, side effects, edge cases) without
+inventing.
 
-**Jeu de données** : 30 extraits `interne` de taille variée (une fonction, un fichier, un module de 2 000 lignes) avec, pour
-chacun, une **liste de points que l'explication doit contenir** et d'erreurs classiques, écrite par l'auteur du code ou un
-relecteur. On peut aussi poser des **questions vérifiables** sur le code (« que renvoie f si le buffer est vide ? », « quel
-octet de statut est renvoyé si le fichier n'existe pas ? ») : réponses exactes, notation automatique.
+**Dataset**: 30 `interne` excerpts of varied size (a function, a file, a 2,000-line module) with, for
+each, a **list of points the explanation must contain** and of classic errors, written by the code's author or a
+reviewer. We can also ask **verifiable questions** about the code ("what does f return if the buffer is empty?", "which
+status byte is returned if the file does not exist?"): exact answers, automatic scoring.
 
-**Réutilisable** : peu de choses pertinentes (CodeXGLUE code-to-text est noté en BLEU, ce qui ne mesure pas la justesse).
+**Reusable**: little that is relevant (CodeXGLUE code-to-text is scored in BLEU, which does not measure correctness).
 
-**Notation** : questions vérifiables en exact ; explications libres au juge avec la grille de points, calibré.
+**Scoring**: verifiable questions exact; free explanations by the judge with the grid of points, calibrated.
 
-**Métriques** : % de questions vérifiables justes, % de points couverts, nombre d'affirmations fausses par explication.
+**Metrics**: % of verifiable questions correct, % of points covered, number of false claims per explanation.
 
-### 4.5 Documentation à partir du code (doc de code)
+### 4.5 Documentation from code (code docs)
 
-**Mesure** : produire des commentaires Doxygen et des docs de module justes, complets et au format maison.
+**Measure**: producing correct, complete Doxygen comments and module docs in the house format.
 
-**Jeu de données** (`synthetique`) : nos fonctions déjà bien documentées. On retire le commentaire, le modèle le réécrit, on
-compare à l'original. Coût humain nul pour construire le jeu.
+**Dataset** (`synthetique`): our functions that are already well documented. We remove the comment, the model rewrites it, we
+compare with the original. Zero human cost to build the set.
 
-**Notation**
-- Structure, automatique : Doxygen sans avertissement, chaque paramètre documenté, `@return`, sens `[in]/[out]` justes.
-- Contenu : le juge compare la doc générée à l'originale (contradiction, omission d'un cas limite, invention).
-- Test « aller-retour » optionnel : à partir de la seule doc générée, un autre modèle répond aux questions vérifiables
-  de § 4.4 ; une bonne doc permet d'y répondre.
+**Scoring**
+- Structure, automatic: Doxygen without warnings, each parameter documented, `@return`, `[in]/[out]` direction correct.
+- Content: the judge compares the generated doc with the original (contradiction, omission of an edge case, invention).
+- Optional "round trip" test: from the generated doc alone, another model answers the verifiable questions
+  of § 4.4; a good doc makes it possible to answer them.
 
-**Métriques** : % de docs sans avertissement Doxygen, % de paramètres justes, score juge (contradictions, omissions),
-% de réponses justes à l'aller-retour.
+**Metrics**: % of docs without Doxygen warnings, % of correct parameters, judge score (contradictions, omissions),
+% of correct answers in the round trip.
 
-### 4.6 Extraction des exigences de test
+### 4.6 Extracting test requirements
 
-**Mesure** : à partir d'une spec (ou d'une section de norme), lister les exigences testables, chacune atomique, avec
-condition et résultat attendu.
+**Measure**: from a spec (or a section of a standard), list the testable requirements, each atomic, with
+condition and expected result.
 
-**Jeu de données** (`interne`) : 10 à 20 sections de specs pour lesquelles l'équipe a **déjà** une liste d'exigences validée
-(issue de l'outil de gestion des exigences, export ReqIF ou tableur). C'est la vérité de référence ; aucune rédaction nouvelle
-si ces listes existent.
+**Dataset** (`interne`): 10 to 20 spec sections for which the team **already** has a validated requirements list
+(from the requirements management tool, ReqIF export or spreadsheet). It is the reference truth; no new writing
+if these lists exist.
 
-**Réutilisable** : pas de benchmark public de ce type dans notre domaine.
+**Reusable**: no public benchmark of this type in our domain.
 
-**Notation** : appariement entre exigences extraites et exigences de référence. Le juge décide seulement « même exigence ou
-non » pour chaque paire candidate (pré-filtrée par similarité d'embedding avec bge-m3, déjà sur le Spark), question simple
-où un juge est fiable, puis calcul automatique.
+**Scoring**: matching between extracted requirements and reference requirements. The judge only decides "same requirement or
+not" for each candidate pair (pre-filtered by embedding similarity with bge-m3, already on the Spark), a simple question
+where a judge is reliable, then automatic computation.
 
-**Métriques** : rappel (exigences de référence retrouvées), précision (exigences extraites qui existent vraiment), %
-d'exigences non atomiques ou non testables, doublons.
+**Metrics**: recall (reference requirements found), precision (extracted requirements that really exist), %
+of non-atomic or untestable requirements, duplicates.
 
-### 4.7 Couverture des exigences
+### 4.7 Requirements coverage
 
-**Mesure** : à partir d'une liste d'exigences et d'une liste de tests (noms, descriptions, code), dire quel test couvre
-quelle exigence et lesquelles ne sont pas couvertes.
+**Measure**: from a list of requirements and a list of tests (names, descriptions, code), say which test covers
+which requirement and which are not covered.
 
-**Jeu de données** (`interne`) : notre matrice de traçabilité existante sur un ou deux modules. Variante `synthetique` : on
-retire quelques tests de la liste et on vérifie que le modèle signale les exigences devenues orphelines.
+**Dataset** (`interne`): our existing traceability matrix on one or two modules. `synthetique` variant: we
+remove a few tests from the list and check that the model flags the requirements that became orphaned.
 
-**Notation** : comparaison d'ensembles de liens (exigence, test), automatique.
+**Scoring**: comparison of sets of (requirement, test) links, automatic.
 
-**Métriques** : précision, rappel et F1 sur les liens ; rappel sur les exigences non couvertes (le plus important : une
-exigence non couverte manquée est l'erreur coûteuse).
+**Metrics**: precision, recall and F1 on the links; recall on uncovered requirements (the most important: a missed
+uncovered requirement is the costly error).
 
-### 4.8 Couverture du code par les tests
+### 4.8 Code coverage by tests
 
-Deux tâches distinctes, toutes deux notées par l'exécution réelle de gcov, donc sans jugement :
+Two distinct tasks, both scored by the actual execution of gcov, so without judgment:
 
-1. **Analyse** : on donne un fichier C et ses tests ; le modèle liste les fonctions et branches non couvertes. Vérité :
-   rapport `gcovr` réel. Métriques : précision et rappel sur les branches non couvertes.
-2. **Génération de tests** : le modèle écrit des tests pour couvrir ce qui manque. On les compile et exécute dans `eval-c`.
-   Métriques : % de tests qui compilent et passent, gain de couverture lignes/branches, et **score de mutation** des
-   nouveaux tests (tuent-ils les mutants du § 4.3 ?), qui distingue un test utile d'un test qui exécute sans rien vérifier.
+1. **Analysis**: we give a C file and its tests; the model lists the uncovered functions and branches. Truth:
+   real `gcovr` report. Metrics: precision and recall on uncovered branches.
+2. **Test generation**: the model writes tests to cover what is missing. We compile and run them in `eval-c`.
+   Metrics: % of tests that compile and pass, line/branch coverage gain, and **mutation score** of the
+   new tests (do they kill the mutants of § 4.3?), which distinguishes a useful test from a test that executes without checking anything.
 
-**Jeu de données** (`synthetique`) : 10 à 20 modules C compilables sur PC avec leur framework de tests unitaires.
+**Dataset** (`synthetique`): 10 to 20 C modules compilable on PC with their unit test framework.
 
-### 4.9 Cohérence doc / code
+### 4.9 Doc / code consistency
 
-**Mesure** : signaler les écarts entre une doc (spec, commentaire, doc de module) et le code, sans fausses alertes.
+**Measure**: flag the gaps between a doc (spec, comment, module doc) and the code, without false alarms.
 
-**Jeu de données**
-- Base : paires doc/code jugées cohérentes par l'équipe.
-- `synthetique` : on injecte une incohérence soit dans la doc (valeur, ordre des étapes, code d'erreur changé) soit dans le code
-  (mutations du § 4.3 sur des lignes documentées). La position de l'écart est connue.
-- Moitié des paires laissées intactes : un modèle qui crie toujours au loup doit être pénalisé.
-- Quelques vrais écarts trouvés en revue (`interne`).
+**Dataset**
+- Base: doc/code pairs judged consistent by the team.
+- `synthetique`: we inject an inconsistency either in the doc (value, order of steps, changed error code) or in the code
+  (mutations of § 4.3 on documented lines). The position of the gap is known.
+- Half of the pairs left intact: a model that always cries wolf must be penalized.
+- A few real gaps found in review (`interne`).
 
-**Notation** : automatique (écart signalé ou non, à la bonne ligne ou section).
+**Scoring**: automatic (gap flagged or not, at the right line or section).
 
-**Métriques** : rappel sur les écarts injectés, taux de fausses alertes sur les paires intactes, précision de localisation.
+**Metrics**: recall on injected gaps, false alarm rate on intact pairs, localization precision.
 
-### 4.10 RAG : recherche et réponses
+### 4.10 RAG: search and answers
 
-On évalue séparément la **recherche** (sans LLM, rapide, permet de tester beaucoup de configurations) et la **réponse**
-(avec le LLM, coûteux).
+We evaluate **search** (without LLM, fast, lets us test many configurations) and the **answer**
+(with the LLM, costly) separately.
 
-**Jeu de données**
-- 100 questions avec les passages pertinents connus (`qrels` : question → documents et pages). Construction : le modèle propose
-  des questions à partir de morceaux tirés au hasard, un humain garde les bonnes et ajuste ; + toutes les questions de § 4.1 qui
-  relèvent des docs. Les questions générées sont trop proches du texte : il faut au moins un tiers de questions écrites par
-  des humains, reformulées comme on les pose vraiment.
-- Questions sans réponse dans la base (abstention attendue).
-- Le journal RAG réel (`logs/rag/`) donne la distribution des vraies questions : on s'en sert pour choisir les thèmes, sans
-  copier les questions des collègues dans le jeu sans leur accord.
+**Dataset**
+- 100 questions with known relevant passages (`qrels`: question → documents and pages). Construction: the model proposes
+  questions from randomly drawn chunks, a human keeps the good ones and adjusts; + all the questions of § 4.1 that
+  depend on the docs. Generated questions are too close to the text: at least a third of the questions must be written by
+  humans, rephrased the way they are really asked.
+- Questions without an answer in the base (abstention expected).
+- The real RAG log (`logs/rag/`) gives the distribution of real questions: we use it to choose the themes, without
+  copying colleagues' questions into the set without their agreement.
 
-**Volet 1** : la famille `rag` mesure déjà nos embeddings et notre reranker sur des jeux BEIR publics
-(`services/bench-public/rag_beir.py`). Le volet 2 reprend le même code avec nos qrels au lieu des jeux publics. RAGAS
-(fidélité, précision et rappel du contexte) peut noter les réponses via un juge local, à calibrer comme au § 3.4.
+**Part 1**: the `rag` family already measures our embeddings and our reranker on public BEIR sets
+(`services/bench-public/rag_beir.py`). Part 2 reuses the same code with our qrels instead of the public sets. RAGAS
+(faithfulness, context precision and recall) can score the answers through a local judge, to be calibrated as in § 3.4.
 
-**Ce qu'on fait varier (recherche seule)** : modèle d'embedding, reranker ou non, nombre de candidats (20 aujourd'hui), top-k
-(5), taille et chevauchement des morceaux (1 200 / 200 caractères), recherche hybride BM25 + vecteurs, reranker sur GPU ou CPU
-(PR #15). Chaque variante = une version d'index, notée dans les résultats.
+**What we vary (search only)**: embedding model, reranker or not, number of candidates (20 today), top-k
+(5), chunk size and overlap (1,200 / 200 characters), hybrid BM25 + vector search, reranker on GPU or CPU
+(PR #15). Each variant = an index version, recorded in the results.
 
-**Notation** : recherche automatique avec les qrels ; réponse avec les faits attendus et la source citée (déjà dans
-`eval_normes`), plus le juge pour la fidélité (la réponse ne dit rien que les passages ne disent pas).
+**Scoring**: search automatic with the qrels; answer with the expected facts and the cited source (already in
+`eval_normes`), plus the judge for faithfulness (the answer says nothing that the passages do not say).
 
-**Métriques** : rappel@5 et @20, MRR, nDCG@5, latence de recherche (embed, Qdrant, rerank : déjà dans le journal RAG) ;
-pour la réponse : % juste, % avec bonne source citée, références inventées, fidélité, % d'abstention correcte, nombre
-d'appels à l'outil par question.
+**Metrics**: recall@5 and @20, MRR, nDCG@5, search latency (embed, Qdrant, rerank: already in the RAG log);
+for the answer: % correct, % with the right source cited, invented references, faithfulness, % of correct abstention, number
+of tool calls per question.
 
-## 5. Volet 2 : comportement du système en usage réel
+## 5. Part 2: system behavior in real use
 
-Ces mesures ne dépendent pas des cas d'usage mais de la pile (modèle, quantification, simple/duo, contexte maximal, cache
-KV). Elles se lisent avec la qualité : un modèle meilleur mais qui ne tient que 3 utilisateurs n'est pas le bon choix.
+These measurements do not depend on the use cases but on the stack (model, quantization, single/duo, maximum context, KV
+cache). They are read together with quality: a better model that only holds 3 users is not the right choice.
 
-### 5.1 Utilisateurs simultanés
+### 5.1 Simultaneous users
 
-**Outils** : le volet 1 (famille `charge`) lance déjà `vllm bench serve` avec deux tailles fixes. Ici on le complète avec
-des tailles tirées du trafic réel, lancé contre LiteLLM pour mesurer la pile entière et contre vLLM pour isoler le modèle.
+**Tools**: part 1 (`charge` family) already launches `vllm bench serve` with two fixed sizes. Here we complete it with
+sizes drawn from real traffic, launched against LiteLLM to measure the whole stack and against vLLM to isolate the model.
 
-**Scénarios**
-- Balayage de débit d'arrivée (requêtes/s) jusqu'à saturation, et concurrence fixe 1, 4, 8, 16, 32.
-- **Profils de requêtes réalistes**, tirés des tailles réelles dans les lignes LiteLLM (jetons d'entrée et de sortie, jamais le
-  texte) : une session OpenCode envoie 30 à 60 k jetons de contexte, une question Open WebUI quelques centaines. Le mélange
-  des deux est le cas critique.
-- Préfixe partagé (même prompt système + même dépôt) pour mesurer le gain du cache de préfixe.
+**Scenarios**
+- Arrival rate sweep (requests/s) up to saturation, and fixed concurrency 1, 4, 8, 16, 32.
+- **Realistic request profiles**, drawn from the real sizes in the LiteLLM rows (input and output tokens, never the
+  text): an OpenCode session sends 30 to 60k tokens of context, an Open WebUI question a few hundred. The mix
+  of the two is the critical case.
+- Shared prefix (same system prompt + same repository) to measure the prefix cache gain.
 
-**Métriques** : TTFT p50/p95, latence inter-jetons p50/p95, débit total, et surtout le **goodput** : nombre de requêtes par
-seconde qui respectent un objectif de service (par exemple TTFT < 3 s et > 15 jetons/s par utilisateur). Le résultat lisible
-est « ce profil tient N utilisateurs actifs avec cet objectif ». *L'objectif est à fixer (§ 7).*
+**Metrics**: TTFT p50/p95, inter-token latency p50/p95, total throughput, and above all **goodput**: number of requests per
+second that meet a service objective (for example TTFT < 3 s and > 15 tokens/s per user). The readable result
+is "this profile holds N active users with this objective". *The objective is to be set (§ 7).*
 
-### 5.2 Longs contextes
+### 5.2 Long contexts
 
-**Mesure** : la qualité tient-elle quand le contexte grandit, et combien coûte le pré-remplissage ?
+**Measure**: does quality hold as the context grows, and how much does prefill cost?
 
-**Outils** : RULER et LongBench v2 au volet 1 (jusqu'à 128 k ; à pousser jusqu'au maximum du profil, 262 144, si utile).
-Ici une version maison : questions vérifiables
-du § 4.4 posées avec **un module entier de notre code** dans le contexte, à tailles croissantes, la réponse étant à
-différentes profondeurs.
+**Tools**: RULER and LongBench v2 in part 1 (up to 128k; to push to the profile's maximum, 262,144, if useful).
+Here an in-house version: verifiable questions
+of § 4.4 asked with **a whole module of our code** in the context, at growing sizes, with the answer at
+different depths.
 
-**Métriques** : précision par longueur et par profondeur, longueur à laquelle la précision passe sous 80 % de celle à 8 k,
-TTFT en fonction de la longueur (coût du pré-remplissage), mémoire KV consommée.
+**Metrics**: accuracy by length and by depth, length at which accuracy falls below 80% of that at 8k,
+TTFT as a function of length (prefill cost), KV memory consumed.
 
-### 5.3 Longues réflexions
+### 5.3 Long reasoning
 
-**Mesure** : ce que le raisonnement apporte, ce qu'il coûte, et quand il déraille.
+**Measure**: what reasoning brings, what it costs, and when it derails.
 
-**Jeu** : les problèmes d'ingénierie (§ 4.1) et les bugs (§ 4.3), avec raisonnement activé, désactivé, et à plusieurs budgets
-quand le modèle le permet.
+**Set**: the engineering problems (§ 4.1) and the bugs (§ 4.3), with reasoning on, off, and at several budgets
+when the model allows it.
 
-**Métriques** : gain de précision par rapport au mode sans raisonnement, jetons de raisonnement (médiane, p95, max), % de
-réponses tronquées (`finish_reason = length`), % de boucles (répétition détectée), durée de bout en bout. Pour un usage
-interactif, le résultat lisible est « précision obtenue en moins de 60 s ».
+**Metrics**: accuracy gain compared with non-reasoning mode, reasoning tokens (median, p95, max), % of
+cut-off answers (`finish_reason = length`), % of loops (repetition detected), end-to-end duration. For interactive
+use, the readable result is "accuracy obtained in under 60 s".
 
-### 5.4 Pression sur le cache KV
+### 5.4 KV cache pressure
 
-**Mesure** : ce qui se passe quand plusieurs longues sessions saturent la mémoire KV (préemption, recalcul, files d'attente).
+**Measure**: what happens when several long sessions saturate the KV memory (preemption, recomputation, queues).
 
-**Scénario** : N sessions OpenCode simulées à 32–64 k de contexte chacune, augmentées jusqu'à saturation, en simple et en
-duo (TP2 donne plus de KV par séquence : à vérifier sur nos profils).
+**Scenario**: N simulated OpenCode sessions at 32–64k of context each, increased until saturation, in single and
+duo (TP2 gives more KV per sequence: to check on our profiles).
 
-**Métriques Prometheus** (déjà collectées, à ajouter au rapport) : `vllm:kv_cache_usage_perc`, `vllm:num_requests_running` et
-`vllm:num_requests_waiting`, `vllm:num_preemptions_total`, taux de succès du cache de préfixe. Résultat lisible : nombre de
-sessions longues simultanées avant la première préemption, et dégradation de TTFT au-delà.
+**Prometheus metrics** (already collected, to add to the report): `vllm:kv_cache_usage_perc`, `vllm:num_requests_running` and
+`vllm:num_requests_waiting`, `vllm:num_preemptions_total`, prefix cache hit rate. Readable result: number of
+simultaneous long sessions before the first preemption, and TTFT degradation beyond.
 
-## 6. Volet 2 : extension des scripts
+## 6. Part 2: extending the scripts
 
-Sans écrire le harnais ici, la forme proposée :
+Without writing the harness here, the proposed shape:
 
-- **`scripts/evaluer.py`** reste l'orchestrateur. Ajouts : `--niveau rapide|complet`, `--tirages N`, lecture de
-  `WS_DIR/evals-internes/`, métadonnées du § 3.5, séparation génération / notation (les réponses sont stockées, la notation
-  peut être relancée), un jeu par usage : `questions`, `code_c`, `bugs`, `explication`, `doc`, `exigences`, `tracabilite`,
-  `couverture`, `coherence`, `rag_reponse`. Les jeux actuels `normes`, `outils`, `code` sont conservés.
-- **`scripts/juger.py`** : charge les réponses d'une ou plusieurs exécutions, appelle le juge (le profil juge doit être actif),
-  écrit les notes à côté. Gère les comparaisons par paires et l'export de l'échantillon de calibration humaine.
-- **`scripts/eval-rag.py`** : recherche seule, sans LLM, sur nos qrels et une ou plusieurs versions d'index ; reprend les
-  métriques de `services/bench-public/rag_beir.py` (rappel@k, MRR, nDCG).
-- **Charge réaliste** : nouveaux scénarios dans `SCENARIOS` de `bench-public.py` (tailles tirées des lignes LiteLLM,
-  sessions longues simultanées pour la pression KV, § 5).
-- **`scripts/fabriquer-cas.py`** : génère les cas `synthetique` (mutants, commentaires retirés, incohérences injectées) depuis
-  un dépôt de code interne monté en lecture seule.
-- **Image `eval-c`** : gcc/clang, framework de tests unitaires de l'équipe, cppcheck + MISRA, gcovr, Mull. Construite une fois
-  avec accès réseau puis utilisée sans réseau, comme `executer_tests` aujourd'hui.
-- **`scripts/rapport-modeles.py`** : agrège toutes les exécutions (moyenne, intervalle de confiance, nombre d'exécutions),
-  une colonne par usage, et une vue « qualité × capacité » (score par usage face au nombre d'utilisateurs tenus).
+- **`scripts/evaluer.py`** remains the orchestrator. Additions: `--niveau rapide|complet` (level), `--tirages N` (draws), reading
+  of `WS_DIR/evals-internes/`, metadata of § 3.5, separation of generation / scoring (answers are stored, scoring
+  can be rerun), one set per use: `questions`, `code_c`, `bugs`, `explication`, `doc`, `exigences`, `tracabilite`,
+  `couverture`, `coherence`, `rag_reponse`. The current sets `normes`, `outils`, `code` are kept.
+- **`scripts/juger.py`**: loads the answers of one or more runs, calls the judge (the judge profile must be active),
+  writes the scores next to them. Handles pairwise comparisons and the export of the human calibration sample.
+- **`scripts/eval-rag.py`**: search only, without LLM, on our qrels and one or more index versions; reuses the
+  metrics of `services/bench-public/rag_beir.py` (recall@k, MRR, nDCG).
+- **Realistic load**: new scenarios in `SCENARIOS` of `bench-public.py` (sizes drawn from the LiteLLM rows,
+  simultaneous long sessions for KV pressure, § 5).
+- **`scripts/fabriquer-cas.py`**: generates the `synthetique` cases (mutants, removed comments, injected inconsistencies) from
+  an internal code repository mounted read-only.
+- **`eval-c` image**: gcc/clang, the team's unit test framework, cppcheck + MISRA, gcovr, Mull. Built once
+  with network access then used without network, like `executer_tests` today.
+- **`scripts/rapport-modeles.py`**: aggregates all runs (mean, confidence interval, number of runs),
+  one column per use, and a "quality × capacity" view (score per use against the number of users held).
 
-Le format de résultats du volet 1 (installation, empreinte, toutes les exécutions gardées et moyennées) sert de modèle pour
+The part 1 results format (installation, fingerprint, all runs kept and averaged) serves as a model for
 `evaluer.py`.
 
-Revue humaine : Open WebUI a un mode **Arena** (deux modèles anonymes côte à côte, vote, classement Elo). En duo on peut
-servir deux profils à la fois ; sinon on compare les réponses stockées dans une page de vote simple. C'est le juge final
-entre deux finalistes, et la source de calibration du juge.
+Human review: Open WebUI has an **Arena** mode (two anonymous models side by side, vote, Elo ranking). In duo mode we can
+serve two profiles at once; otherwise we compare the stored answers in a simple voting page. It is the final judge
+between two finalists, and the source of judge calibration.
 
-## 7. Décisions à prendre
+## 7. Decisions to take
 
-1. **Qui écrit les questions et réponses de référence**, et combien de temps on y met. Estimation : 2 ingénieurs × 1 jour pour
-   100 questions techniques et RAG (avec réponses et sources), une demi-journée pour 30 grilles d'explication. Sans ça, seuls
-   les jeux `synthetique` et publics sont disponibles.
-2. **Quel matériel interne on peut utiliser** : un ou deux modules C compilables sur PC avec de bons tests, des specs avec
-   leurs exigences validées, une matrice de traçabilité, l'historique des bugs. Et quel framework de tests unitaires l'équipe
-   utilise (Unity/Ceedling, CppUTest, GoogleTest, autre), et si Java Card est aussi dans le périmètre.
-3. **Juge** : accepter un LLM juge local (le plus gros profil) pour les usages sans vérité objective, à condition de le
-   calibrer sur 30 à 50 jugements humains.
-4. **Échantillonnage** : passer aux paramètres recommandés par modèle avec 3 tirages (proposé), ou garder la température 0.
-5. **Objectif de service** pour la charge : combien d'utilisateurs simultanés viser et quelles latences sont acceptables
-   (par exemple TTFT < 3 s pour Open WebUI, < 10 s pour une requête OpenCode à 50 k de contexte).
-6. **Créneau** pour l'évaluation complète : une nuit par profil occupe le Spark ; à caler avec l'usage réel. Le volet 1
-   rapide prend 1 à 3 h : à lancer hors des heures d'usage, il charge le GPU comme plusieurs utilisateurs.
-7. **GPQA** : accepter ses conditions sur Hugging Face (compte de l'équipe) pour l'inclure, sinon le retirer des préréglages.
+1. **Who writes the reference questions and answers**, and how much time is spent on it. Estimate: 2 engineers × 1 day for
+   100 technical and RAG questions (with answers and sources), half a day for 30 explanation grids. Without it, only
+   the `synthetique` and public sets are available.
+2. **Which internal material can be used**: one or two C modules compilable on PC with good tests, specs with
+   their validated requirements, a traceability matrix, the bug history. And which unit test framework the team
+   uses (Unity/Ceedling, CppUTest, GoogleTest, other), and whether Java Card is also in scope.
+3. **Judge**: accept a local LLM judge (the largest profile) for uses without objective truth, provided it is
+   calibrated on 30 to 50 human judgments.
+4. **Sampling**: move to the parameters recommended per model with 3 draws (proposed), or keep temperature 0.
+5. **Service objective** for load: how many simultaneous users to target and which latencies are acceptable
+   (for example TTFT < 3 s for Open WebUI, < 10 s for an OpenCode request at 50k of context).
+6. **Slot** for the full evaluation: one night per profile occupies the Spark; to be fitted around real use. The quick part 1
+   takes 1 to 3 h: to launch outside usage hours, it loads the GPU like several users.
+7. **GPQA**: accept its conditions on Hugging Face (team account) to include it, otherwise remove it from the presets.
 
-## 8. Déploiement par étapes
+## 8. Staged rollout
 
-**Maintenant : volet 1**
-- `./scripts/bench-public.py preparer` puis `lancer` sur chaque profil candidat, rapide d'abord. Premier classement, et
-  vérification qu'aucun profil n'est cassé (outils, raisonnement, contexte).
-- Comparer simple et duo, raisonnement activé ou non, reranker local ou déporté (PR #15) : ce que le volet 1 mesure le
-  mieux.
+**Now: part 1**
+- `./scripts/bench-public.py preparer` then `lancer` on each candidate profile, quick first. First ranking, and
+  check that no profile is broken (tools, reasoning, context).
+- Compare single and duo, reasoning on or off, local or remote reranker (PR #15): what part 1 measures
+  best.
 
-**Phase 0 : hygiène des résultats du volet 2** (1 à 2 jours, prérequis du reste)
-- Métadonnées du § 3.5 (dont la configuration RAG), plus aucune exécution écrasée dans le rapport, dossier
-  `WS_DIR/evals-internes/`, `--tirages`, jetons de raisonnement et `finish_reason` enregistrés.
-- Métriques KV et préemptions ajoutées au rapport.
+**Phase 0: hygiene of part 2 results** (1 to 2 days, prerequisite for the rest)
+- Metadata of § 3.5 (including the RAG configuration), no more runs overwritten in the report, `WS_DIR/evals-internes/`
+  folder, `--tirages`, reasoning tokens and `finish_reason` recorded.
+- KV and preemption metrics added to the report.
 
-**Phase 1 : ce qui sert tout de suite** (1 semaine)
-- 50 premières questions techniques réelles (débloque l'issue #12) et les qrels de 50 questions RAG.
-- `eval-rag.py` : recherche seule, comparaison de 3 ou 4 configurations d'index. Pas besoin de changer de modèle, donc
-  rapide à itérer et utile même avant de choisir le LLM.
-- Scénarios de charge réalistes et objectif de service : répond à « combien d'utilisateurs » sur notre trafic.
+**Phase 1: what is useful right away** (1 week)
+- First 50 real technical questions (unblocks issue #12) and the qrels of 50 RAG questions.
+- `eval-rag.py`: search only, comparison of 3 or 4 index configurations. No need to change model, so
+  quick to iterate and useful even before choosing the LLM.
+- Realistic load scenarios and service objective: answers "how many users" on our traffic.
 
-**Phase 2 : code C, objectif et automatique** (1 à 2 semaines)
-- Image `eval-c`, écriture de code (fonctions retirées de nos modules), bugs injectés par mutation, couverture gcov
-  (analyse et génération de tests). Tout est noté par exécution : aucune dépendance au juge.
+**Phase 2: C code, objective and automatic** (1 to 2 weeks)
+- `eval-c` image, code writing (functions removed from our modules), bugs injected by mutation, gcov coverage
+  (analysis and test generation). Everything is scored by execution: no dependency on the judge.
 
-**Phase 3 : documentation, exigences, cohérence** (2 semaines)
-- `juger.py` et calibration humaine du juge.
-- Doc de code (aller-retour avec les commentaires existants), explication, extraction d'exigences, traçabilité, cohérence
-  doc/code avec incohérences injectées.
+**Phase 3: documentation, requirements, consistency** (2 weeks)
+- `juger.py` and human calibration of the judge.
+- Code docs (round trip with the existing comments), explanation, requirements extraction, traceability, doc/code
+  consistency with injected inconsistencies.
 
-**Phase 4 : contexte long, raisonnement, agent** (au fil de l'eau)
-- Contexte long sur notre code, budgets de raisonnement, pression KV en duo.
-- Évaluation en mode agent (OpenCode non interactif sur des tâches de bug et de code), puis SWE-bench Multilingual.
-- Arena Open WebUI entre les deux finalistes.
+**Phase 4: long context, reasoning, agent** (as time allows)
+- Long context on our code, reasoning budgets, KV pressure in duo.
+- Evaluation in agent mode (non-interactive OpenCode on bug and code tasks), then SWE-bench Multilingual.
+- Open WebUI Arena between the two finalists.
 
-À l'issue de la phase 2, le rapport donne déjà une réponse par usage pour le code, le RAG et la capacité, ce qui couvre
-l'essentiel du choix de modèle.
+At the end of phase 2, the report already gives an answer per use for code, RAG and capacity, which covers
+the essentials of the model choice.

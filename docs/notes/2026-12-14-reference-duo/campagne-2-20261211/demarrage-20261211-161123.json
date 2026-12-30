@@ -1,0 +1,39 @@
+{
+  "phase": "demarrage",
+  "profil": "spark",
+  "date": "2026-12-11 16:11:23",
+  "requetes": 8,
+  "ok": 8,
+  "taux_erreur": 0.0,
+  "erreurs": {},
+  "exemples_erreurs": [],
+  "ttft_p50_s": 0.892,
+  "ttft_p95_s": 5.852,
+  "tpot_p95_ms": 35.6,
+  "vitesse_p50": 31.0,
+  "vitesse_p95": 28.1,
+  "itl_p99_ms": 46.0,
+  "e2e_p95_s": 23.785,
+  "tokens_entree_moy": 31592,
+  "tokens_sortie": 4096,
+  "debit_sortie": 22.5,
+  "surcout_p95_ms": null,
+  "role": "code-agent",
+  "longueur": 32000,
+  "seuil": 28.0,
+  "requetes_chaudes": 8,
+  "vitesse": 28.1,
+  "rapide": true,
+  "essais": [
+    {
+      "vitesse": 28.1,
+      "vitesse_p95": 28.1,
+      "ttft_p50_s": 0.892,
+      "itl_p99_ms": 46.0,
+      "requetes_chaudes": 8,
+      "rapide": true
+    }
+  ],
+  "relances": 0,
+  "campagne": true
+}

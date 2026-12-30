@@ -1,0 +1,16 @@
+{
+  "profil": "spark",
+  "rapide": false,
+  "protocole": null,
+  "duree_s": 28925,
+  "sonde_demarrage": null,
+  "phases": [
+    {
+      "phase": 4,
+      "nom": "endurance",
+      "etat": "ok",
+      "duree_s": 28925,
+      "note": "8 h"
+    }
+  ]
+}

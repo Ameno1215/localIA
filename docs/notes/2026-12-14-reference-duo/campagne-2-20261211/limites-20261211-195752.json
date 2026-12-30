@@ -1,0 +1,59 @@
+{
+  "phase": "limites",
+  "profil": "spark",
+  "date": "2026-12-11 19:57:52",
+  "role": "code-agent",
+  "modele": "qwen-local",
+  "trop_long": {
+    "contexte_max": 262144,
+    "tokens_vises": 314572,
+    "statut": 400,
+    "duree_s": 0.61,
+    "erreur": "{\"error\":{\"message\":\"litellm.ContextWindowExceededError: litellm.BadRequestError: ContextWindowExceededError: Hosted_vllmException - {\\\"error\\\":{\\\"message\\\":\\\"This model's maximum context length is 262144 tokens. However, your prompt contains at least 262145 input tokens, which exceeds this limit ev",
+    "reussi": true
+  },
+  "gourmand": {
+    "requetes_gourmandes": 20,
+    "refus_429": 18,
+    "statuts_gourmands": [
+      200,
+      429
+    ],
+    "temoin": {
+      "requetes": 3,
+      "ok": 3,
+      "taux_erreur": 0.0,
+      "erreurs": {},
+      "exemples_erreurs": [],
+      "ttft_p50_s": 0.224,
+      "ttft_p95_s": 0.225,
+      "tpot_p95_ms": 53.4,
+      "vitesse_p50": 19.2,
+      "vitesse_p95": 18.7,
+      "itl_p99_ms": 63.8,
+      "e2e_p95_s": 6.982,
+      "tokens_entree_moy": 65,
+      "tokens_sortie": 384,
+      "debit_sortie": null,
+      "surcout_p95_ms": 1.7
+    },
+    "reussi": false
+  },
+  "sans_max": {
+    "tokens_sortie": 565,
+    "duree_s": 24.6,
+    "fin": "stop",
+    "statut": 200,
+    "plafond_attendu": 8192,
+    "reussi": true
+  },
+  "outils": {
+    "essais": 100,
+    "sans_appel": 1,
+    "mal_formes": 0,
+    "erreurs_http": 0,
+    "taux_invalides": 0.01,
+    "exemples": [],
+    "reussi": true
+  }
+}

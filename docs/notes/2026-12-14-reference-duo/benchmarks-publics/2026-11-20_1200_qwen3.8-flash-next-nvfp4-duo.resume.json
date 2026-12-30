@@ -1,0 +1,114 @@
+{
+  "id_execution": "2026-11-20_1200_qwen3.8-flash-next-nvfp4-duo",
+  "date": "2026-11-20_1200",
+  "preset": "complet",
+  "profil": "qwen3.8-flash-next-nvfp4-duo",
+  "config": "6c2d01a6",
+  "jeux": "416c0028",
+  "commit": "7361690",
+  "hote": "spark-4c7c",
+  "note": "complet, 3e essai",
+  "installation": {
+    "profil": "qwen3.8-flash-next-nvfp4-duo",
+    "mode": "duo",
+    "modele_servi": "/models/Qwen3.8-Flash-Next-NVFP4",
+    "vllm_image": "eugr/spark-vllm:nightly-20261015",
+    "contexte": 262144,
+    "gpu_util": "0.68",
+    "max_seqs": "8",
+    "spec_args": "",
+    "extra_args": "--trust-remote-code --quantization modelopt --enable-expert-parallel --enable-chunked-prefill --max-num-batched-tokens 8192 --mamba-ssm-cache-dtype bfloat16 --enable-prefix-caching --reasoning-parser qwen3",
+    "lora": "",
+    "env_vllm": "",
+    "raisonnement": true,
+    "max_tokens": 16384,
+    "voie": "vllm",
+    "rag": {
+      "RAG_BACKEND": "vllm",
+      "EMBED_URL": "http://tei-embed",
+      "RERANK_URL": "http://tei-rerank",
+      "COLLECTION": "docs_internes"
+    }
+  },
+  "familles": {
+    "connaissances": {
+      "statut": "ok",
+      "duree_s": 29316
+    },
+    "consignes": {
+      "statut": "ok",
+      "duree_s": 9593
+    },
+    "code": {
+      "statut": "ok",
+      "duree_s": 13765
+    },
+    "contexte": {
+      "statut": "vide",
+      "duree_s": 210
+    },
+    "rag": {
+      "statut": "ok",
+      "duree_s": 530
+    },
+    "agent": {
+      "statut": "interrompu",
+      "duree_s": 291694
+    }
+  },
+  "scores": {
+    "mmlu_pro_biology:exact_match": 93.0,
+    "mmlu_pro_business:exact_match": 84.0,
+    "mmlu_pro_chemistry:exact_match": 92.0,
+    "mmlu_pro_computer_science:exact_match": 88.0,
+    "mmlu_pro_economics:exact_match": 94.0,
+    "mmlu_pro_engineering:exact_match": 74.0,
+    "mmlu_pro_health:exact_match": 83.0,
+    "mmlu_pro_history:exact_match": 74.0,
+    "mmlu_pro_law:exact_match": 76.0,
+    "mmlu_pro_math:exact_match": 95.0,
+    "mmlu_pro_other:exact_match": 78.0,
+    "mmlu_pro_philosophy:exact_match": 86.0,
+    "mmlu_pro_physics:exact_match": 95.0,
+    "mmlu_pro_psychology:exact_match": 87.0,
+    "gpqa_diamond_cot_zeroshot:exact_match": 61.0,
+    "mmlu_pro:exact_match": 85.6,
+    "ifeval:prompt_level_strict_acc": 91.1,
+    "ifeval:inst_level_strict_acc": 92.8,
+    "humaneval:pass@1": 93.3,
+    "humaneval+:pass@1": 90.9,
+    "mbpp:pass@1": 94.2,
+    "mbpp+:pass@1": 82.0,
+    "multipl-e_cpp:pass@1": 88.8,
+    "rag_scifact:vect_ndcg@10": 64.4,
+    "rag_scifact:vect_rappel@10": 78.3,
+    "rag_scifact:vect_rappel@20": 82.7,
+    "rag_scifact:vect_mrr@10": 60.8,
+    "rag_scifact:rerank_ndcg@10": 71.4,
+    "rag_scifact:rerank_rappel@10": 81.5,
+    "rag_scifact:rerank_mrr@10": 69.2,
+    "rag_scifact:embed_p50_ms": 12.7,
+    "rag_scifact:rerank_p50_ms": 146.0,
+    "rag_scifact:rerank_p95_ms": 209.5,
+    "rag_nfcorpus:vect_ndcg@10": 31.6,
+    "rag_nfcorpus:vect_rappel@10": 14.8,
+    "rag_nfcorpus:vect_rappel@20": 18.0,
+    "rag_nfcorpus:vect_mrr@10": 52.5,
+    "rag_nfcorpus:rerank_ndcg@10": 34.1,
+    "rag_nfcorpus:rerank_rappel@10": 15.8,
+    "rag_nfcorpus:rerank_mrr@10": 54.2,
+    "rag_nfcorpus:embed_p50_ms": 11.7,
+    "rag_nfcorpus:rerank_p50_ms": 157.5,
+    "rag_nfcorpus:rerank_p95_ms": 245.8,
+    "rag_fiqa:vect_ndcg@10": 41.3,
+    "rag_fiqa:vect_rappel@10": 47.3,
+    "rag_fiqa:vect_rappel@20": 54.9,
+    "rag_fiqa:vect_mrr@10": 50.4,
+    "rag_fiqa:rerank_ndcg@10": 43.6,
+    "rag_fiqa:rerank_rappel@10": 49.9,
+    "rag_fiqa:rerank_mrr@10": 52.1,
+    "rag_fiqa:embed_p50_ms": 12.7,
+    "rag_fiqa:rerank_p50_ms": 120.9,
+    "rag_fiqa:rerank_p95_ms": 203.4
+  }
+}

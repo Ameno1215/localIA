@@ -1,137 +1,137 @@
-# Audit : ma stack face aux tutoriels NVIDIA pour le DGX Spark
+# Audit: my stack against the NVIDIA tutorials for the DGX Spark
 
-Date : 21/10/2026. Branche `spark`. Aucun test n'a été fait sur un vrai Spark : cet audit compare des fichiers, pas des mesures sur ta machine.
+Date: 21/10/2026. `spark` branch. No test was done on a real Spark: this audit compares files, not measurements on your machine.
 
-## Statut : corrections appliquées le 21/10/2026
+## Status: fixes applied on 21/10/2026
 
-Les sections 3 à 5 ci-dessous décrivent l'état **avant** correction. Le plan de la section 7 a été appliqué :
+Sections 3 to 5 below describe the state **before** the fixes. The plan in section 7 has been applied:
 
-| # | Correction | Fait |
+| # | Fix | Done |
 |---|---|---|
-| 1 | Panneau : `N/A` du GPU accepté, mémoire unifiée affichée via la jauge RAM | oui, testé avec les deux formats de sortie |
-| 2 | `shm_size`, `ulimits` et caches de compilation dans la base Spark | oui, rendu Compose vérifié |
-| 3 | Modèle par défaut aligné sur la recette NVIDIA (image NGC, `qwen3_xml`, 0.8, MTP 4, `safetensors`) | oui |
-| 4 | Bolt remplacé par la recette NVIDIA ; `services/vllm-bolt/` et le code de build supprimés | oui |
-| 5 | Images figées et profils alignés : Flash Next, Super VL, Qwen3.8 27B, Lightning (brouillons téléchargés avec le modèle) | oui, les 8 profils se rendent sans erreur |
-| 6 | OpenCode : limite de sortie 4096 → 32768 | oui dans `clients/opencode.json` |
-| 7 | Vérification au premier démarrage sur le Spark | **reste à faire sur la machine** |
+| 1 | Panel: GPU `N/A` accepted, unified memory shown through the RAM gauge | yes, tested with both output formats |
+| 2 | `shm_size`, `ulimits` and compilation caches in the Spark base | yes, Compose rendering verified |
+| 3 | Default model aligned with the NVIDIA recipe (NGC image, `qwen3_xml`, 0.8, MTP 4, `safetensors`) | yes |
+| 4 | Bolt replaced by the NVIDIA recipe; `services/vllm-bolt/` and the build code removed | yes |
+| 5 | Images pinned and profiles aligned: Flash Next, Super VL, Qwen3.8 27B, Lightning (drafts downloaded with the model) | yes, all 8 profiles render without error |
+| 6 | OpenCode: output limit 4096 → 32768 | yes in `clients/opencode.json` |
+| 7 | Check at first startup on the Spark | **still to do on the machine** |
 
-Ce qui n'a PAS pu être vérifié ici : le lancement réel des conteneurs (aucun GPU Spark), et le fonctionnement de `vllm` dans l'image NGC (seule sa présence en ARM64 est confirmée). Un poste déjà installé garde son ancien `~/.config/opencode/opencode.json` (limite 4096) jusqu'à une nouvelle exécution de `installer-opencode.sh`.
+What could NOT be verified here: the actual launch of the containers (no Spark GPU), and `vllm` working inside the NGC image (only its availability on ARM64 is confirmed). A workstation that is already installed keeps its old `~/.config/opencode/opencode.json` (limit 4096) until `installer-opencode.sh` is run again.
 
-## 1. Ce que NVIDIA fournit, et ses limites
+## 1. What NVIDIA provides, and its limits
 
-| Source | Contenu | Remarque |
+| Source | Content | Remark |
 |---|---|---|
-| [Playbook « vLLM on One Device »](https://github.com/NVIDIA/dgx-spark-playbooks/tree/main/nvidia/playbook-vllm) | Lancer vLLM sur un Spark, tester l'API et les appels d'outils | Un seul utilisateur, accès par tunnel SSH ou NVIDIA Sync |
-| [Playbook « Open WebUI »](https://github.com/NVIDIA/dgx-spark-playbooks/tree/main/nvidia/playbook-open-webui) | Le chat web | Repose sur **Ollama**, pas sur vLLM |
-| [Playbook « CLI Coding Agent »](https://github.com/NVIDIA/dgx-spark-playbooks/tree/main/nvidia/playbook-cli-coding-agent) | OpenCode, Claude Code, Codex | Repose aussi sur **Ollama** (`ollama launch opencode`) |
-| [Recettes « Local AI Inference »](https://github.com/NVIDIA/local-ai-inference-recipes) | Une recette par modèle et par machine, **validée et mesurée** (débit inclus) | La référence la plus précise pour les réglages |
+| [Playbook "vLLM on One Device"](https://github.com/NVIDIA/dgx-spark-playbooks/tree/main/nvidia/playbook-vllm) | Run vLLM on a Spark, test the API and tool calls | Single user, access through an SSH tunnel or NVIDIA Sync |
+| [Playbook "Open WebUI"](https://github.com/NVIDIA/dgx-spark-playbooks/tree/main/nvidia/playbook-open-webui) | The web chat | Relies on **Ollama**, not on vLLM |
+| [Playbook "CLI Coding Agent"](https://github.com/NVIDIA/dgx-spark-playbooks/tree/main/nvidia/playbook-cli-coding-agent) | OpenCode, Claude Code, Codex | Also relies on **Ollama** (`ollama launch opencode`) |
+| [Recipes "Local AI Inference"](https://github.com/NVIDIA/local-ai-inference-recipes) | One recipe per model and per machine, **validated and measured** (throughput included) | The most precise reference for the settings |
 
-Aucun tutoriel NVIDIA ne décrit une installation **pour une équipe** (clés par personne, HTTPS, vLLM derrière LiteLLM). Les écarts d'architecture ci-dessous sont donc voulus. Les écarts de **réglages vLLM** sont, eux, à corriger.
+No NVIDIA tutorial describes an installation **for a team** (per-person keys, HTTPS, vLLM behind LiteLLM). The architecture gaps below are therefore intentional. The **vLLM settings** gaps, however, are to be fixed.
 
-NVIDIA précise que ses recettes ont été « créées avec l'aide d'une IA » et doivent être validées avant usage. Elles restent la meilleure base disponible.
+NVIDIA states that its recipes were "created with the help of an AI" and must be validated before use. They remain the best base available.
 
-## 2. Bilan
+## 2. Summary
 
-| Domaine | Verdict |
+| Area | Verdict |
 |---|---|
-| Réglages vLLM du modèle par défaut | 5 écarts avec la recette validée par NVIDIA |
-| Image Docker | Écart : NVIDIA valide son conteneur NGC, pas l'image `vllm/vllm-openai` |
-| Isolation, mémoire partagée, caches | Il manque 3 réglages que NVIDIA met dans toutes ses recettes |
-| Profils des autres modèles | Les 5 profils qui ont une recette NVIDIA s'en écartent (dont 1 seulement par un tag d'image) |
-| Panneau web | **Bug probable sur le Spark** |
-| OpenCode | Limite de sortie trop basse |
-| Sécurité, multi-utilisateurs, hors ligne | En avance sur les tutoriels NVIDIA |
+| vLLM settings of the default model | 5 gaps with the recipe validated by NVIDIA |
+| Docker image | Gap: NVIDIA validates its NGC container, not the `vllm/vllm-openai` image |
+| Isolation, shared memory, caches | 3 settings are missing that NVIDIA puts in all its recipes |
+| Profiles of the other models | The 5 profiles that have an NVIDIA recipe differ from it (1 of them only by an image tag) |
+| Web panel | **Probable bug on the Spark** |
+| OpenCode | Output limit too low |
+| Security, multi-user, offline | Ahead of the NVIDIA tutorials |
 
-## 3. Écarts à corriger
+## 3. Gaps to fix
 
-### 3.1 Bug probable du panneau sur le Spark
-NVIDIA précise que sur le Spark `nvidia-smi --query-gpu` renvoie `N/A` pour les champs mémoire (mémoire unifiée). `panneau/server.py` convertit ces champs avec `int(...)` : d'après la lecture du code, cela lève une erreur et la page d'état du panneau ne s'affiche plus (non vérifié sur un Spark).
-**Correction :** accepter `N/A` et afficher la mémoire unifiée depuis `/proc/meminfo`.
+### 3.1 Probable panel bug on the Spark
+NVIDIA states that on the Spark `nvidia-smi --query-gpu` returns `N/A` for the memory fields (unified memory). `panneau/server.py` converts these fields with `int(...)`: from reading the code, this raises an error and the panel's status page no longer displays (not verified on a Spark).
+**Fix:** accept `N/A` and show the unified memory from `/proc/meminfo`.
 
-### 3.2 Réglages absents de la base Spark
-| Réglage | NVIDIA (toutes les recettes) | Ma stack |
+### 3.2 Settings missing from the Spark base
+| Setting | NVIDIA (all recipes) | My stack |
 |---|---|---|
-| `--shm-size=16g` | oui | non |
-| `--ulimit memlock=-1` et `stack=67108864` | oui | non |
-| Caches persistants `~/.cache/vllm`, `flashinfer`, `~/.triton` | oui | seulement dans le profil Flash Next |
+| `--shm-size=16g` | yes | no |
+| `--ulimit memlock=-1` and `stack=67108864` | yes | no |
+| Persistent caches `~/.cache/vllm`, `flashinfer`, `~/.triton` | yes | only in the Flash Next profile |
 
-Sans les caches, chaque recréation du conteneur recompile les noyaux, ce qui rallonge le démarrage. NVIDIA indique que le premier démarrage peut inclure téléchargements, compilation et réglage des noyaux.
-**Correction :** les ajouter à `docker-compose.spark.yml` pour tous les modèles.
+Without the caches, every container recreation recompiles the kernels, which lengthens startup. NVIDIA notes that the first startup can include downloads, compilation and kernel tuning.
+**Fix:** add them to `docker-compose.spark.yml` for all models.
 
-### 3.3 Modèle par défaut : Qwen3.6-35B-A3B NVFP4
+### 3.3 Default model: Qwen3.6-35B-A3B NVFP4
 
-> **Mise à jour du 22/10/2026 :** le modèle par défaut du Spark est désormais Nemotron 3.5 Super VL 120B-A12B NVFP4 (recette NVIDIA validée le 15/10/2026, pilote 580.159). Qwen3.6-35B reste disponible comme profil de repli.
-Recette NVIDIA validée le 19/10/2026 (mesurée à **124 tok/s** en génération de code).
+> **Update of 22/10/2026:** the Spark's default model is now Nemotron 3.5 Super VL 120B-A12B NVFP4 (NVIDIA recipe validated on 15/10/2026, driver 580.159). Qwen3.6-35B remains available as a fallback profile.
+NVIDIA recipe validated on 19/10/2026 (measured at **124 tok/s** for code generation).
 
-| Paramètre | NVIDIA | Ma stack |
+| Parameter | NVIDIA | My stack |
 |---|---|---|
-| Image | `nvcr.io/nvidia/vllm:26.10.pre1-py3` (vLLM 0.31, build NVIDIA) | `vllm/vllm-openai:v0.30.0` |
+| Image | `nvcr.io/nvidia/vllm:26.10.pre1-py3` (vLLM 0.31, NVIDIA build) | `vllm/vllm-openai:v0.30.0` |
 | `--tool-call-parser` | `qwen3_xml` | `qwen3_coder` |
 | `--gpu-memory-utilization` | 0.8 | 0.5 |
-| Jetons spéculatifs MTP | 4 | 3 |
+| MTP speculative tokens | 4 | 3 |
 | `--load-format` | `safetensors` | `fastsafetensors` |
-| Identique | `--kv-cache-dtype fp8`, FlashInfer, Marlin, 262144, 8 séquences, 8192 jetons par lot, chunked prefill, prefix caching, parser de raisonnement `qwen3` | idem |
+| Identical | `--kv-cache-dtype fp8`, FlashInfer, Marlin, 262144, 8 sequences, 8192 tokens per batch, chunked prefill, prefix caching, `qwen3` reasoning parser | same |
 
-Le conteneur NGC est public et existe en ARM64 (vérifié). Le parser d'outils compte : une erreur de format peut casser les appels d'outils d'OpenCode.
-À propos du 0.8 : avec les embeddings (0.08), l'ensemble donne 0.88, ce qui correspond à ton objectif de ~90 %.
+The NGC container is public and exists on ARM64 (verified). The tool parser matters: a format error can break OpenCode's tool calls.
+About the 0.8: with the embeddings (0.08), the total is 0.88, which matches your target of ~90%.
 
-### 3.4 Autres profils
-| Profil | Écart avec la recette NVIDIA |
+### 3.4 Other profiles
+| Profile | Gap with the NVIDIA recipe |
 |---|---|
-| `bolt-74b-a9b-24gb` | **Trop compliqué.** NVIDIA utilise `eugr/spark-vllm:nightly-20261015`, sans `b12x` ni plugin, avec `--load-format instanttensor`, parser `nemotron_v3` et brouillon `LiLiCorr` (DFlash, 7 jetons). Mon Dockerfile et mon image figée sont inutiles. NVIDIA mesure **89 tok/s** |
-| `qwen3.8-flash-next-fp4-local` | NVIDIA fige l'image en `nightly-20261015` ; j'ai mis `latest`. Le reste est identique |
-| `nemotron-3.5-super-vl-120b-a12b-nvfp4` | NVIDIA : image `eugr/spark-vllm:latest`, brouillon `LiLiCorr` (DFlash), options Mamba, `instanttensor`. Mon profil : vLLM officiel, sans brouillon |
-| `qwen3.8-27b-nvfp4` | NVIDIA : brouillon DFlash `z-lab/Qwen3.8-27B-DFlash2`, `--gpu-memory-utilization 0.60`, réglages de noyaux. Mon profil : MTP à 5 jetons, 0.7, image `qwen38` |
-| `nemotron-3.5-lightning-30b-a3b-nvfp4` | NVIDIA : image `eugr` figée, brouillon DSpark (7 jetons), parser `qwen3_xml`. **144 tok/s** mesurés. Mon profil : MTP, parser `qwen3_coder` |
+| `bolt-74b-a9b-24gb` | **Too complicated.** NVIDIA uses `eugr/spark-vllm:nightly-20261015`, without `b12x` or a plugin, with `--load-format instanttensor`, `nemotron_v3` parser and `LiLiCorr` draft (DFlash, 7 tokens). My Dockerfile and my pinned image are useless. NVIDIA measures **89 tok/s** |
+| `qwen3.8-flash-next-fp4-local` | NVIDIA pins the image to `nightly-20261015`; I used `latest`. The rest is identical |
+| `nemotron-3.5-super-vl-120b-a12b-nvfp4` | NVIDIA: image `eugr/spark-vllm:latest`, `LiLiCorr` draft (DFlash), Mamba options, `instanttensor`. My profile: official vLLM, no draft |
+| `qwen3.8-27b-nvfp4` | NVIDIA: DFlash draft `z-lab/Qwen3.8-27B-DFlash2`, `--gpu-memory-utilization 0.60`, kernel settings. My profile: MTP with 5 tokens, 0.7, `qwen38` image |
+| `nemotron-3.5-lightning-30b-a3b-nvfp4` | NVIDIA: pinned `eugr` image, DSpark draft (7 tokens), `qwen3_xml` parser. **144 tok/s** measured. My profile: MTP, `qwen3_coder` parser |
 
-### 3.5 OpenCode : limite de sortie à 4096
-`clients/opencode.json` limite la sortie à 4096 jetons. Les modèles à raisonnement dépensent leur budget à réfléchir : NVIDIA signale des réponses vides (`content: null` avec `finish_reason: length`) quand `max_tokens` est épuisé. Ses tests de débit génèrent 8192 jetons.
-**Correction :** relever la limite à 16384 ou 32768.
+### 3.5 OpenCode: output limit of 4096
+`clients/opencode.json` limits the output to 4096 tokens. Reasoning models spend their budget thinking: NVIDIA reports empty answers (`content: null` with `finish_reason: length`) when `max_tokens` runs out. Its throughput tests generate 8192 tokens.
+**Fix:** raise the limit to 16384 or 32768.
 
-## 4. Vitesse mesurée par NVIDIA (génération de code, 1 requête)
+## 4. Speed measured by NVIDIA (code generation, 1 request)
 
-| Modèle | Débit | Mémoire utilisée |
+| Model | Throughput | Memory used |
 |---|---|---|
-| Nemotron 3.5 Lightning 30B-A3B | 144 tok/s | 18 Go |
-| Qwen3.6-35B-A3B | 124 tok/s | 21 Go |
-| Bolt 74B-A9B | 89 tok/s | 24 Go |
-| Nemotron 3.5 Super VL 120B-A12B | 51 tok/s | 91 Go |
-| Qwen3.8 Flash Next | 38 tok/s | ~100 Go |
-| Qwen3.8 27B (dense) | 37 tok/s | 32 Go |
+| Nemotron 3.5 Lightning 30B-A3B | 144 tok/s | 18 GB |
+| Qwen3.6-35B-A3B | 124 tok/s | 21 GB |
+| Bolt 74B-A9B | 89 tok/s | 24 GB |
+| Nemotron 3.5 Super VL 120B-A12B | 51 tok/s | 91 GB |
+| Qwen3.8 Flash Next | 38 tok/s | ~100 GB |
+| Qwen3.8 27B (dense) | 37 tok/s | 32 GB |
 
-**Conséquence :** utiliser 90 % de la mémoire n'est pas un gain de vitesse. Les modèles de 90 à 100 Go sont trois fois plus lents que le modèle par défaut. Bolt est le meilleur compromis annoncé : un grand modèle (74 Md) pour 24 Go, à 89 tok/s. Ces chiffres mesurent une seule requête ; à 8 utilisateurs, le débit par personne baisse.
+**Consequence:** using 90% of the memory is not a speed gain. Models of 90 to 100 GB are three times slower than the default model. Bolt is the best announced compromise: a large model (74 B) for 24 GB, at 89 tok/s. These figures measure a single request; at 8 users, throughput per person drops.
 
-## 5. Là où la stack va plus loin que les tutoriels
+## 5. Where the stack goes further than the tutorials
 
-| Sujet | Tutoriels NVIDIA | Ma stack |
+| Topic | NVIDIA tutorials | My stack |
 |---|---|---|
-| Accès | `--network host`, API sans authentification, tunnel SSH | Réseau isolé, HTTPS (Caddy), clé par personne (LiteLLM) |
-| Utilisateurs | Un seul | Plusieurs, avec quotas et suivi |
-| Hors ligne | Téléchargement depuis Hugging Face | Modèles locaux, `HF_HUB_OFFLINE=1` |
-| Versions | Tags `latest` fréquents | Images figées (sauf Flash Next) |
-| Recherche dans les normes | Absente | Qdrant, reranker, MCP |
-| Vérification | Commandes `curl` à la main | `02-verifier-spark.sh` |
+| Access | `--network host`, unauthenticated API, SSH tunnel | Isolated network, HTTPS (Caddy), per-person key (LiteLLM) |
+| Users | A single one | Several, with quotas and tracking |
+| Offline | Download from Hugging Face | Local models, `HF_HUB_OFFLINE=1` |
+| Versions | Frequent `latest` tags | Pinned images (except Flash Next) |
+| Search in the standards | Absent | Qdrant, reranker, MCP |
+| Verification | Manual `curl` commands | `02-verifier-spark.sh` |
 
-NVIDIA le dit lui-même : une API exposée en `0.0.0.0` sans contrôle est une configuration d'évaluation.
+NVIDIA says it itself: an API exposed on `0.0.0.0` without control is an evaluation configuration.
 
-## 6. Écarts volontaires, à garder
-- **vLLM au lieu d'Ollama** : les playbooks Open WebUI et OpenCode utilisent Ollama. vLLM gère mieux plusieurs utilisateurs en parallèle.
-- **Open WebUI sans Ollama intégré** : NVIDIA utilise l'image `open-webui:ollama`. La mienne est l'image standard, branchée sur LiteLLM.
-- **Pas de NVIDIA Sync** : l'accès passe par Caddy pour toute l'équipe.
-- **Contexte** : NVIDIA recommande au moins 32K, idéalement 64K ou plus, pour les agents. Mes profils sont à 131K ou 262K.
+## 6. Intentional gaps, to keep
+- **vLLM instead of Ollama**: the Open WebUI and OpenCode playbooks use Ollama. vLLM handles several parallel users better.
+- **Open WebUI without built-in Ollama**: NVIDIA uses the `open-webui:ollama` image. Mine is the standard image, connected to LiteLLM.
+- **No NVIDIA Sync**: access goes through Caddy for the whole team.
+- **Context**: NVIDIA recommends at least 32K, ideally 64K or more, for agents. My profiles are at 131K or 262K.
 
-## 7. Plan d'action par priorité
-1. Corriger le panneau (3.1).
-2. Ajouter `shm_size`, `ulimits` et les caches à la base Spark (3.2).
-3. Aligner le modèle par défaut sur la recette NVIDIA : image NGC, `qwen3_xml`, 0.8, MTP 4 (3.3).
-4. Remplacer le profil Bolt par la recette NVIDIA et supprimer `services/vllm-bolt/` (3.4).
-5. Fixer les images de Flash Next, Super VL, Qwen3.8 27B et Lightning (3.4).
-6. Relever la limite de sortie d'OpenCode (3.5).
-7. Au premier démarrage sur le Spark : `./scripts/02-verifier-spark.sh`, puis comparer le débit à la colonne « Débit » du tableau 4.
+## 7. Action plan by priority
+1. Fix the panel (3.1).
+2. Add `shm_size`, `ulimits` and the caches to the Spark base (3.2).
+3. Align the default model with the NVIDIA recipe: NGC image, `qwen3_xml`, 0.8, MTP 4 (3.3).
+4. Replace the Bolt profile with the NVIDIA recipe and delete `services/vllm-bolt/` (3.4).
+5. Pin the images of Flash Next, Super VL, Qwen3.8 27B and Lightning (3.4).
+6. Raise OpenCode's output limit (3.5).
+7. At first startup on the Spark: `./scripts/02-verifier-spark.sh`, then compare throughput with the "Throughput" column of table 4.
 
-## 8. Ce que cet audit ne couvre pas
-- Aucune mesure sur un vrai Spark.
-- Le conteneur NGC n'a pas été lancé : seule sa présence en ARM64 est vérifiée.
-- Les recettes NVIDIA n'ont pas été relues ligne à ligne pour les options non listées ici.
-- Les pilotes : les recettes ont été validées avec le pilote 580.x et CUDA 13.x sous Ubuntu 24.04 (DGX OS). À comparer avec `nvidia-smi` sur le Spark.
+## 8. What this audit does not cover
+- No measurement on a real Spark.
+- The NGC container was not launched: only its availability on ARM64 is verified.
+- The NVIDIA recipes were not read line by line for options not listed here.
+- Drivers: the recipes were validated with driver 580.x and CUDA 13.x on Ubuntu 24.04 (DGX OS). To compare with `nvidia-smi` on the Spark.

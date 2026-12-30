@@ -1,23 +1,23 @@
-# 0001 : la documentation de travail vit dans le dépôt
+# 0001: working documentation lives in the repository
 
-> **Date** : 2026-11-16 · **Statut** : acceptée
+> **Date**: 2026-11-16 · **Status**: accepted
 
-## Contexte
+## Context
 
-Il faut un endroit sur GitHub pour les notes, réflexions, explications et schémas d'architecture de la plateforme, avec des schémas faciles à modifier.
+We need a place on GitHub for the platform's notes, reflections, explanations and architecture diagrams, with diagrams that are easy to edit.
 
 ## Options
 
-1. **Dossier `docs/` dans le dépôt, Markdown + Mermaid.** Versionné avec le code, relu dans les PR, lié aux branches. GitHub affiche Mermaid sans rien installer.
-2. **Wiki GitHub + Mermaid.** Rien à mettre en place, écriture très rapide depuis le navigateur. Mais c'est un dépôt git à part : la doc n'évolue pas avec le code ni avec les branches (`spark`, `spark-duo`, `laptop`).
-3. **GitHub Pages.** Un vrai site, mais il faut une construction et un déploiement, et sur un dépôt privé il faut un plan payant. Inutile pour des notes internes.
+1. **`docs/` folder in the repository, Markdown + Mermaid.** Versioned with the code, reviewed in PRs, tied to branches. GitHub renders Mermaid with nothing to install.
+2. **GitHub Wiki + Mermaid.** Nothing to set up, very fast to write from the browser. But it is a separate git repository: the docs do not evolve with the code or the branches (`spark`, `spark-duo`, `laptop`).
+3. **GitHub Pages.** A real site, but it needs a build and a deployment, and a private repository needs a paid plan. Overkill for internal notes.
 
-## Décision
+## Decision
 
-Option 1 : `docs/` dans le dépôt, sur la branche `spark-duo`.
+Option 1: `docs/` in the repository, on the `spark-duo` branch.
 
-## Conséquences
+## Consequences
 
-- Un schéma d'architecture peut être mis à jour dans la même PR que le changement de stack qu'il décrit.
-- Écrire une note demande un commit. Depuis GitHub, « Add file » dans le dossier suffit.
-- Le wiki reste possible pour des notes très libres : il s'active dans les réglages du dépôt (Settings, General, Features, Wikis).
+- An architecture diagram can be updated in the same PR as the stack change it describes.
+- Writing a note takes a commit. From GitHub, "Add file" in the folder is enough.
+- The wiki remains possible for very free-form notes: enable it in the repository settings (Settings, General, Features, Wikis).

@@ -1,9 +1,9 @@
-# Processus
+# Processes
 
-Comment on fait les choses qui reviennent : les étapes, dans quel ordre, ce que chacune doit produire. Une page de processus pointe vers les scripts et les plans techniques ; elle ne les recopie pas.
+How we do the things that recur: the steps, in what order, what each must produce. A process page points to the scripts and technical plans; it does not copy them.
 
-| Page | Contenu | Statut |
+| Page | Content | Status |
 |---|---|---|
-| [benchmark-modeles.md](benchmark-modeles.md) | Les 4 étapes pour noter et classer les modèles et les configurations (1, 2 ou 4 Spark) : inventaire, charge (phases 0 à 7), benchmarks publics, benchmark maison | en cours |
-| [candidats-modeles.md](candidats-modeles.md) | Tableau de travail de l'étape 1 : modèles candidats par rôle et configurations à évaluer | brouillon |
-| [plan-tests-charge.md](plan-tests-charge.md) | Étape 2 en détail : objectifs de service, limites par couche, phases 0 à 6 (réseau, capacité, charge réaliste, RAG, endurance, pannes, abus), go / no-go, réglages | à jour |
+| [benchmark-modeles.md](benchmark-modeles.md) | The 4 stages to score and rank models and configurations (1, 2 or 4 Sparks): inventory, load (phases 0 to 7), public benchmarks, in-house benchmark | in progress |
+| [candidats-modeles.md](candidats-modeles.md) | Working table for stage 1: candidate models by role and configurations to evaluate | draft |
+| [plan-tests-charge.md](plan-tests-charge.md) | Stage 2 in detail: service objectives, limits per layer, phases 0 to 6 (network, capacity, realistic load, RAG, endurance, failures, abuse), go / no-go, tuning | up to date |
