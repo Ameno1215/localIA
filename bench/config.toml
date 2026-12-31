@@ -208,7 +208,7 @@ essais_outils = 100
 # Le démarrage de vLLM (arguments, cache de préfixe, MTP) est pris en entier : il précède souvent la phase.
 [profils.spark.journaux.commandes]
 vllm = "docker compose logs --no-color --timestamps --since {debut} vllm"
-vllm-demarrage = "docker compose logs --no-color vllm | grep -E 'non-default args|Initializing a V1|prefix|Mamba|speculative|KV cache|Maximum concurrency|Application startup' | cut -c1-2000"
+vllm-demarrage = "docker compose logs --no-color vllm | grep -E 'non-default args|Initializing a V1|prefix|Mamba|speculative|PLE|[Ee]ngram|KV cache|Maximum concurrency|Application startup' | cut -c1-2000"
 spec-decoding = "docker compose logs --no-color --since {debut} vllm | grep -E 'SpecDecoding|Prefix cache hit rate'"
 litellm = "docker compose logs --no-color --timestamps --since {debut} litellm"
 spark2-ray-worker = "ssh -o BatchMode=yes -o ConnectTimeout=10 admin_spark19e5@192.168.100.11 'cd ~/data/ws/ia-locale-duo && docker compose logs --no-color --timestamps --since {debut} ray-worker'"
